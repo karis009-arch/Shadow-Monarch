@@ -179,6 +179,35 @@ pub fn decode_chunked(mut data: &[u8]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+fn is_antigravity_http_loopback(url: &str, title: &str) -> bool {
+    let rest = match url
+        .strip_prefix("http://127.0.0.1:")
+        .or_else(|| url.strip_prefix("http://localhost:"))
+    {
+        Some(r) => r,
+        None => return false,
+    };
+    let (port_str, path) = match rest.find('/') {
+        Some(idx) => (&rest[..idx], &rest[idx..]),
+        None => (rest, "/"),
+    };
+    let port: u16 = match port_str.parse() {
+        Ok(p) => p,
+        Err(_) => return false,
+    };
+    if port == 47821 {
+        return false;
+    }
+    if title.to_ascii_lowercase().contains("antigravity") {
+        return true;
+    }
+    let is_agy_route = path.starts_with("/c/")
+        || path.starts_with("/view/")
+        || path.starts_with("/onboarding")
+        || path.starts_with("/#t=");
+    is_agy_route && port >= 1024
+}
+
 pub fn filter_antigravity_pages(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {
     targets
         .into_iter()
@@ -192,9 +221,11 @@ pub fn filter_antigravity_pages(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {
             {
                 return false;
             }
-            // Strictly attach only to Antigravity UI (`https://127.0.0.1:` or workbench/launchpad),
+            // Strictly attach only to Antigravity UI (`https://127.0.0.1:`, new `http://127.0.0.1:` UI, or workbench/launchpad),
             // never to user localhost dev servers (`http://127.0.0.1:8787/`, etc.).
             t.url.starts_with("https://127.0.0.1:")
+                || t.url.starts_with("https://localhost:")
+                || is_antigravity_http_loopback(&t.url, &t.title)
                 || t.url.contains("workbench")
                 || t.url.contains("launchpad")
         })
@@ -409,11 +440,25 @@ mod tests {
                 url: "vscode-file://vscode-app/workbench.html".into(),
                 web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/5".into(),
             },
+            CdpTarget {
+                id: "6".into(),
+                target_type: "page".into(),
+                title: "Chat - Outside of Project - Antigravity".into(),
+                url: "http://127.0.0.1:58711/c/abc123".into(),
+                web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/6".into(),
+            },
+            CdpTarget {
+                id: "7".into(),
+                target_type: "page".into(),
+                title: "".into(),
+                url: "http://127.0.0.1:58711/#t=deadbeef".into(),
+                web_socket_debugger_url: "ws://127.0.0.1:9000/devtools/page/7".into(),
+            },
         ];
 
         let filtered = filter_antigravity_pages(targets);
         let ids: Vec<&str> = filtered.iter().map(|t| t.id.as_str()).collect();
-        assert_eq!(ids, vec!["1", "5"]);
+        assert_eq!(ids, vec!["1", "5", "6", "7"]);
     }
 
     #[test]
