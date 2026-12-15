@@ -21,7 +21,7 @@ const ASSET_KEYS: &[&str] = &[
 const PLACEHOLDER: &str = "/*__THEMES_PLACEHOLDER__*/{}";
 const BOOT_ASSETS_PLACEHOLDER: &str = "/*__BOOT_ASSETS_PLACEHOLDER__*/{}";
 const BUILD_VER_PLACEHOLDER: &str = r#"/*__BUILD_VER_PLACEHOLDER__*/"dev""#;
-const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "reveal.js", "periodic.js"];
+const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "reveal.js", "periodic.js", "bgm.js"];
 
 /// Strips indentation, blank lines, and pure `//` comment lines to cut parse/payload size safely.
 pub fn compact_js(src: &str) -> String {

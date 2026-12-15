@@ -17,6 +17,36 @@ if [ "$OS_NAME" = "Darwin" ] && command -v xattr >/dev/null 2>&1; then
     xattr -dr com.apple.quarantine "$REPO_ROOT" 2>/dev/null || true
 fi
 
+# 0. Auto-migrate user config & custom media from any previous macOS/Linux install folder
+PREV_ROOT=""
+if [ "$OS_NAME" = "Darwin" ] && [ -f "$HOME/Library/LaunchAgents/com.antigravity.customtheme.plist" ]; then
+    PREV_ROOT="$(awk '/<string>--root<\/string>/{getline; gsub(/.*<string>|<\/string>.*/, ""); print; exit}' "$HOME/Library/LaunchAgents/com.antigravity.customtheme.plist" 2>/dev/null || true)"
+elif [ "$OS_NAME" = "Linux" ] && [ -f "$HOME/.config/systemd/user/agy-theme.service" ]; then
+    PREV_ROOT="$(grep -m1 '^ExecStart=' "$HOME/.config/systemd/user/agy-theme.service" | sed -nE 's/.*--root[[:space:]]+"?([^"]+)"?.*/\1/p' || true)"
+fi
+if [ -n "$PREV_ROOT" ] && [ -d "$PREV_ROOT" ] && [ "$PREV_ROOT" != "$REPO_ROOT" ]; then
+    if [ -f "$PREV_ROOT/theme_config.json" ] && [ ! -f "$REPO_ROOT/theme_config.json" ]; then
+        cp "$PREV_ROOT/theme_config.json" "$REPO_ROOT/theme_config.json"
+        echo "[Upgrade] Migrated theme_config.json from previous install ($PREV_ROOT)"
+    fi
+    if [ -d "$PREV_ROOT/themes/user_media" ]; then
+        mkdir -p "$REPO_ROOT/themes/user_media"
+        MIGRATED=0
+        for mf in "$PREV_ROOT/themes/user_media"/*; do
+            [ -f "$mf" ] || continue
+            base="$(basename "$mf")"
+            [ "$base" = ".gitkeep" ] && continue
+            if [ ! -f "$REPO_ROOT/themes/user_media/$base" ]; then
+                cp "$mf" "$REPO_ROOT/themes/user_media/$base"
+                MIGRATED=$((MIGRATED + 1))
+            fi
+        done
+        if [ "$MIGRATED" -gt 0 ]; then
+            echo "[Upgrade] Migrated $MIGRATED custom media file(s) from previous install"
+        fi
+    fi
+fi
+
 # 1. Ensure native Rust binaries exist
 if [ -f "$CLI_BIN" ] && [ -f "$DAEMON_BIN" ]; then
     chmod +x "$CLI_BIN" "$DAEMON_BIN"

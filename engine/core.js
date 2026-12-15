@@ -389,7 +389,7 @@
     const rawSfxVol = localStorage.getItem(STORAGE_BOOT_SFX_VOL) ?? init.bootSfxVol;
     const bootSfxVol = rawSfxVol !== undefined && rawSfxVol !== null && rawSfxVol !== ''
       ? Math.max(0, Math.min(100, parseInt(rawSfxVol, 10)))
-      : 66;
+      : 80;
     const rawSfxStyle = localStorage.getItem(STORAGE_BOOT_SFX_STYLE) ?? init.bootSfxStyle;
     const bootSfxStyle = (rawSfxStyle === 'real' || rawSfxStyle === 'cinematic' || rawSfxStyle === 'smooth' || rawSfxStyle === 'cyber')
       ? rawSfxStyle
@@ -452,15 +452,47 @@
     const bgmVol = rawBgmVol !== undefined && rawBgmVol !== null && rawBgmVol !== ''
       ? Math.max(0, Math.min(100, parseInt(rawBgmVol, 10)))
       : 35;
+    const normalizeBgmItem = (raw) => {
+      if (!raw) return null;
+      if (typeof raw === 'string') {
+        const u = raw.trim();
+        if (!u) return null;
+        const ytVid = u.startsWith('yt:') ? u.slice(3).trim() : '';
+        return {
+          url: u,
+          name: deriveMediaName(u, ytVid ? `YouTube (${ytVid})` : 'Background Music'),
+          source: ytVid ? 'yt' : (u.startsWith('sp:') ? 'spotify' : 'file'),
+          videoId: ytVid,
+          searchQuery: '',
+          artist: '',
+          addedAt: Date.now()
+        };
+      }
+      if (typeof raw === 'object' && raw.url) {
+        const u = String(raw.url).trim();
+        if (!u) return null;
+        const ytVid = raw.videoId ? String(raw.videoId).trim() : (u.startsWith('yt:') ? u.slice(3).trim() : '');
+        const src = raw.source === 'yt' || raw.source === 'spotify' || raw.source === 'file'
+          ? raw.source
+          : (u.startsWith('yt:') || ytVid ? 'yt' : (u.startsWith('sp:') ? 'spotify' : 'file'));
+        return {
+          url: u,
+          name: String(raw.name || raw.title || deriveMediaName(u, 'Background Music')),
+          source: src,
+          videoId: ytVid,
+          searchQuery: raw.searchQuery ? String(raw.searchQuery) : '',
+          artist: raw.artist ? String(raw.artist) : '',
+          addedAt: raw.addedAt ? Number(raw.addedAt) : Date.now()
+        };
+      }
+      return null;
+    };
+
     let bgmTrack = null;
     try {
       const rawBt = localStorage.getItem(STORAGE_BGM_TRACK);
       const srcBt = rawBt ? JSON.parse(rawBt) : (init.bgmTrack || null);
-      if (typeof srcBt === 'string' && srcBt.trim()) {
-        bgmTrack = { url: srcBt.trim(), name: deriveMediaName(srcBt.trim(), 'Background Music') };
-      } else if (srcBt && typeof srcBt === 'object' && srcBt.url) {
-        bgmTrack = { url: String(srcBt.url), name: String(srcBt.name || deriveMediaName(srcBt.url, 'Background Music')) };
-      }
+      bgmTrack = normalizeBgmItem(srcBt);
     } catch (e) {}
     let bgmList = [];
     try {
@@ -469,16 +501,12 @@
       if (Array.isArray(srcBl)) {
         const seen = new Set();
         srcBl.forEach((item) => {
-          const url = typeof item === 'string' ? item.trim() : (item && item.url ? String(item.url).trim() : '');
-          if (!url) return;
-          const k = canonicalMediaKey(url);
+          const norm = normalizeBgmItem(item);
+          if (!norm) return;
+          const k = canonicalMediaKey(norm.url);
           if (seen.has(k)) return;
           seen.add(k);
-          bgmList.push({
-            url,
-            name: (item && item.name) ? String(item.name) : deriveMediaName(url, 'Track'),
-            addedAt: (item && item.addedAt) ? Number(item.addedAt) : Date.now()
-          });
+          bgmList.push(norm);
         });
       }
     } catch (e) {}
@@ -2684,136 +2712,67 @@
     }
   }
 
-  // ==================== BACKGROUND MUSIC (BGM) PLAYER ====================
-  function clearBgmUnlock() {
-    if (window.__AGY_BGM_UNLOCK_AC__) {
-      try { window.__AGY_BGM_UNLOCK_AC__.abort(); } catch (e) {}
-      window.__AGY_BGM_UNLOCK_AC__ = null;
+  // ==================== LAZY BGM PLAYER PROXY (engine/bgm.js) ====================
+  function getLoadedBgmApi() {
+    if (window.__AGY_BGM_API__ && window.__AGY_BGM_CTX__ === window.__AGY_INTERNAL__) {
+      return window.__AGY_BGM_API__;
     }
+    if (typeof window.__AGY_LAZY_BGM__ === 'function' && window.__AGY_INTERNAL__) {
+      return window.__AGY_LAZY_BGM__(window.__AGY_INTERNAL__);
+    }
+    return null;
   }
-
-  function isBootOverlayVisible() {
-    const ov = document.getElementById('agy-boot-overlay');
-    return Boolean(ov && ov.style.display !== 'none' && !ov.classList.contains('done'));
+  function withBgmApi(cb) {
+    const ready = getLoadedBgmApi();
+    if (ready) return Promise.resolve(cb(ready));
+    return loadLazyModule('bgm')
+      .then((fn) => (typeof fn === 'function' ? cb(fn(window.__AGY_INTERNAL__)) : null))
+      .catch(() => null);
   }
-
-  function computeBgmVolume(st) {
-    const base = Math.max(0, Math.min(1, ((st && st.bgmVol !== undefined) ? st.bgmVol : 35) / 100));
-    return isBootOverlayVisible() ? base * 0.22 : base;
-  }
-
-  function syncBgmDucking() {
-    const a = window.__AGY_BGM_AUDIO__;
-    if (!a || a.paused) return;
-    try {
-      const target = computeBgmVolume(getState());
-      if (Math.abs(a.volume - target) > 0.015) a.volume = target;
-    } catch (e) {}
-  }
-
   function stopBgmAudio() {
-    clearBgmUnlock();
+    const api = getLoadedBgmApi();
+    if (api) return api.stopBgmAudio();
     const a = window.__AGY_BGM_AUDIO__;
     window.__AGY_BGM_AUDIO__ = null;
+    if (a) { try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {} }
+    const f = document.getElementById('agy-bgm-yt-frame');
+    if (f) { try { f.remove(); } catch (e) {} }
+    window.__AGY_BGM_YT_VID__ = '';
     window.__AGY_BGM_CUR_KEY__ = '';
-    if (a) {
-      try {
-        a.pause();
-        a.removeAttribute('src');
-        a.load();
-      } catch (e) {}
-    }
   }
-
+  function syncBgmDucking() {
+    const api = getLoadedBgmApi();
+    if (api) api.syncBgmDucking();
+  }
   function syncBgmAudio(stOverride) {
     const st = stOverride || getState();
-    const activeUrl = (st.bgmTrack && st.bgmTrack.url)
-      ? st.bgmTrack.url
-      : (Array.isArray(st.bgmList) && st.bgmList[0] && st.bgmList[0].url ? st.bgmList[0].url : '');
-    if (!st.bgmEnabled || !activeUrl) {
+    const hasTrack = Boolean((st.bgmTrack && st.bgmTrack.url) || (Array.isArray(st.bgmList) && st.bgmList[0] && st.bgmList[0].url));
+    if (!st.bgmEnabled || !hasTrack) {
       window.__AGY_BGM_MANUAL_PAUSED__ = false;
       stopBgmAudio();
       return;
     }
-    const resolved = resolveMediaUrl(activeUrl);
-    if (!resolved) {
-      stopBgmAudio();
-      return;
-    }
-    const trackKey = canonicalMediaKey(activeUrl);
-    let audio = window.__AGY_BGM_AUDIO__;
-    const needNewTrack = !audio || window.__AGY_BGM_CUR_KEY__ !== trackKey;
-    if (needNewTrack) {
-      stopBgmAudio();
-      audio = new Audio(resolved);
-      audio.preload = 'auto';
-      audio.volume = computeBgmVolume(st);
-      audio.loop = (st.bgmLoop !== 'all') || !(Array.isArray(st.bgmList) && st.bgmList.length > 1);
-      audio.addEventListener('ended', () => {
-        const cur = getState();
-        if (!cur.bgmEnabled || cur.bgmLoop !== 'all' || !Array.isArray(cur.bgmList) || cur.bgmList.length <= 1) return;
-        const curKey = window.__AGY_BGM_CUR_KEY__;
-        const idx = cur.bgmList.findIndex((it) => canonicalMediaKey(it.url) === curKey);
-        const nextItem = cur.bgmList[(idx + 1) % cur.bgmList.length];
-        if (nextItem) {
-          window.__AGY_BGM_MANUAL_PAUSED__ = false;
-          applyTheme({ bgmTrack: { url: nextItem.url, name: nextItem.name } });
-        }
-      });
-      window.__AGY_BGM_AUDIO__ = audio;
-      window.__AGY_BGM_CUR_KEY__ = trackKey;
-    } else {
-      audio.volume = computeBgmVolume(st);
-      audio.loop = (st.bgmLoop !== 'all') || !(Array.isArray(st.bgmList) && st.bgmList.length > 1);
-    }
-
-    if (window.__AGY_BGM_MANUAL_PAUSED__) {
-      if (!audio.paused) {
-        try { audio.pause(); } catch (e) {}
-      }
-      return;
-    }
-    if (audio.paused) {
-      const p = audio.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          clearBgmUnlock();
-          const ac = new AbortController();
-          window.__AGY_BGM_UNLOCK_AC__ = ac;
-          const retry = () => {
-            clearBgmUnlock();
-            if (!window.__AGY_BGM_MANUAL_PAUSED__ && window.__AGY_BGM_AUDIO__ && getState().bgmEnabled) {
-              window.__AGY_BGM_AUDIO__.volume = computeBgmVolume(getState());
-              window.__AGY_BGM_AUDIO__.play().catch(() => {});
-            }
-          };
-          window.addEventListener('pointerdown', retry, { once: true, capture: true, signal: ac.signal });
-          window.addEventListener('keydown', retry, { once: true, capture: true, signal: ac.signal });
-        });
-      }
-    }
+    withBgmApi((api) => api.syncBgmAudio(st));
   }
-
   function toggleBgmPlayPause() {
-    const st = getState();
-    const activeUrl = (st.bgmTrack && st.bgmTrack.url)
-      ? st.bgmTrack.url
-      : (Array.isArray(st.bgmList) && st.bgmList[0] && st.bgmList[0].url ? st.bgmList[0].url : '');
-    if (!activeUrl) return false;
-    if (!st.bgmEnabled) {
-      window.__AGY_BGM_MANUAL_PAUSED__ = false;
-      applyTheme({ bgmEnabled: true });
-      return true;
-    }
-    const a = window.__AGY_BGM_AUDIO__;
-    if (a && !a.paused) {
-      window.__AGY_BGM_MANUAL_PAUSED__ = true;
-      try { a.pause(); } catch (e) {}
-      return false;
-    }
-    window.__AGY_BGM_MANUAL_PAUSED__ = false;
-    syncBgmAudio(st);
+    const api = getLoadedBgmApi();
+    if (api) return api.toggleBgmPlayPause();
+    withBgmApi((a) => a.toggleBgmPlayPause());
     return true;
+  }
+  function isBgmPlaying() {
+    const api = getLoadedBgmApi();
+    return api ? api.isBgmPlaying() : false;
+  }
+  function stepBgmTrack(delta) {
+    const api = getLoadedBgmApi();
+    if (api) return api.stepBgmTrack(delta);
+    withBgmApi((a) => a.stepBgmTrack(delta));
+    return null;
+  }
+  function syncMusicFromLink(rawUrl, options) {
+    return withBgmApi((api) => api.syncMusicFromLink(rawUrl, options))
+      .then((res) => res || { ok: false, error: 'โหลดโมดูลเพลงไม่สำเร็จ' });
   }
 
   window.__AGY_INTERNAL__ = {
@@ -2835,7 +2794,7 @@
     findActiveShell, clearRevealRaf, clearBootTimers, stopBootAudio,
     teardownBootOverlay, scheduleRevealWhenReady, applyTheme,
     syncEmptyGreeting, playOneShotTaskAudio, playRandomTaskVoice,
-    syncBgmAudio, toggleBgmPlayPause, stopBgmAudio,
+    syncBgmAudio, toggleBgmPlayPause, stopBgmAudio, isBgmPlaying, stepBgmTrack, syncMusicFromLink,
     mountBootSequence, triggerSketchBloomReveal
   };
 
@@ -2859,6 +2818,10 @@
   if (window.__AGY_MODAL_AC__) {
     try { window.__AGY_MODAL_AC__.abort(); } catch (e) {}
     window.__AGY_MODAL_AC__ = null;
+  }
+  if (window.__AGY_YT_MSG_AC__) {
+    try { window.__AGY_YT_MSG_AC__.abort(); } catch (e) {}
+    window.__AGY_YT_MSG_AC__ = null;
   }
   if (window.__AGY_SAVE_TIMER__) {
     clearTimeout(window.__AGY_SAVE_TIMER__);

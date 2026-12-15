@@ -4,6 +4,7 @@
 
 use crate::config::{read_config, save_config_merge};
 use crate::md5::{md5_file_streaming, Md5};
+use crate::music::{check_latest_release, match_youtube_track, resolve_music_url, MusicState};
 use crate::paths::AppPaths;
 use crate::sys::trim_working_set;
 use crate::Result;
@@ -42,6 +43,7 @@ impl MediaServer {
 
         let shutdown = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&shutdown);
+        let music_state = MusicState::new();
         let handle = thread::Builder::new()
             .name("agy-media-http".into())
             .stack_size(256 * 1024)
@@ -54,11 +56,12 @@ impl MediaServer {
                             }
                             let p = Arc::clone(&paths);
                             let c = Arc::clone(&md5_cache);
+                            let ms = music_state.clone();
                             let _ = thread::Builder::new()
                                 .name("agy-media-req".into())
-                                .stack_size(256 * 1024)
+                                .stack_size(512 * 1024)
                                 .spawn(move || {
-                                    let _ = handle_connection(stream, &p, &c);
+                                    let _ = handle_connection(stream, &p, &c, &ms);
                                 });
                         }
                         Err(_) => {
@@ -897,7 +900,116 @@ fn stream_copy_exact(file: &mut File, stream: &mut TcpStream, mut remaining: u64
     Ok(())
 }
 
-fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cache) -> Result<()> {
+fn handle_music_resolve(
+    stream: &mut TcpStream,
+    leftover: Vec<u8>,
+    content_length: Option<u64>,
+    is_chunked: bool,
+    music_state: &MusicState,
+) -> Result<()> {
+    let mut reader = BodyReader {
+        stream,
+        leftover,
+        pos: 0,
+    };
+    let body_bytes = match read_small_body(&mut reader, content_length, is_chunked, MAX_JSON_BODY) {
+        Ok(b) => b,
+        Err(msg) => return send_json(stream, "413 Payload Too Large", &json!({ "ok": false, "error": msg })),
+    };
+    let url = serde_json::from_slice::<Value>(&body_bytes)
+        .ok()
+        .and_then(|v| v.get("url").and_then(Value::as_str).map(str::to_string))
+        .unwrap_or_default();
+    if url.trim().is_empty() {
+        return send_json(
+            stream,
+            "400 Bad Request",
+            &json!({ "ok": false, "error": "กรุณาวางลิงก์ YouTube หรือ Spotify" }),
+        );
+    }
+    match resolve_music_url(&url, music_state) {
+        Ok(resp) => {
+            trim_working_set();
+            send_json(stream, "200 OK", &resp)
+        }
+        Err(e) => {
+            trim_working_set();
+            send_json(
+                stream,
+                "400 Bad Request",
+                &json!({ "ok": false, "error": e.to_string() }),
+            )
+        }
+    }
+}
+
+fn handle_music_match(
+    stream: &mut TcpStream,
+    leftover: Vec<u8>,
+    content_length: Option<u64>,
+    is_chunked: bool,
+    music_state: &MusicState,
+) -> Result<()> {
+    let mut reader = BodyReader {
+        stream,
+        leftover,
+        pos: 0,
+    };
+    let body_bytes = match read_small_body(&mut reader, content_length, is_chunked, MAX_JSON_BODY) {
+        Ok(b) => b,
+        Err(msg) => return send_json(stream, "413 Payload Too Large", &json!({ "ok": false, "error": msg })),
+    };
+    let parsed = serde_json::from_slice::<Value>(&body_bytes).unwrap_or(Value::Null);
+    let query = parsed
+        .get("query")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let exclude_ids: Vec<String> = parsed
+        .get("excludeIds")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    if query.trim().is_empty() {
+        return send_json(
+            stream,
+            "400 Bad Request",
+            &json!({ "ok": false, "error": "Missing search query" }),
+        );
+    }
+    match match_youtube_track(&query, &exclude_ids, music_state) {
+        Ok(Some((video_id, yt_title, has_more))) => {
+            trim_working_set();
+            send_json(
+                stream,
+                "200 OK",
+                &json!({ "ok": true, "videoId": video_id, "ytTitle": yt_title, "hasMore": has_more }),
+            )
+        }
+        Ok(None) => send_json(
+            stream,
+            "404 Not Found",
+            &json!({ "ok": false, "error": "ไม่พบเพลงที่ตรงกันบน YouTube" }),
+        ),
+        Err(e) => send_json(
+            stream,
+            "502 Bad Gateway",
+            &json!({ "ok": false, "error": e.to_string() }),
+        ),
+    }
+}
+
+fn handle_connection(
+    mut stream: TcpStream,
+    paths: &AppPaths,
+    md5_cache: &Md5Cache,
+    music_state: &MusicState,
+) -> Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(15)))?;
     stream.set_write_timeout(Some(Duration::from_secs(30)))?;
     let _ = stream.set_nodelay(true);
@@ -988,6 +1100,28 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
         );
     }
 
+    if method == "POST" && pathname == "/music/resolve" {
+        return handle_music_resolve(&mut stream, leftover, content_length, is_chunked, music_state);
+    }
+
+    if method == "POST" && pathname == "/music/match" {
+        return handle_music_match(&mut stream, leftover, content_length, is_chunked, music_state);
+    }
+
+    if method == "GET" && pathname == "/update/check" {
+        let val = check_latest_release(music_state);
+        trim_working_set();
+        return send_json(&mut stream, "200 OK", &val);
+    }
+
+    if method == "GET" && pathname == "/version" {
+        return send_json(
+            &mut stream,
+            "200 OK",
+            &json!({ "ok": true, "version": env!("CARGO_PKG_VERSION") }),
+        );
+    }
+
     if method == "GET" || method == "HEAD" {
         let head_only = method == "HEAD";
         let resolved = if let Some(rel) = pathname.strip_prefix("/assets/") {
@@ -995,7 +1129,7 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
         } else if let Some(rel) = pathname.strip_prefix("/user_media/") {
             resolve_safe_subpath(&paths.user_media_dir, rel)
         } else if let Some(rel) = pathname.strip_prefix("/engine/") {
-            if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "periodic.js") {
+            if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "periodic.js" | "bgm.js") {
                 resolve_safe_subpath(&paths.dist_dir, rel)
                     .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel))
             } else {

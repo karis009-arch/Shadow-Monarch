@@ -5,6 +5,7 @@ pub mod daemon;
 pub mod installer;
 pub mod md5;
 pub mod media;
+pub mod music;
 pub mod paths;
 pub mod sys;
 pub mod ws;

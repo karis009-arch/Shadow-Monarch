@@ -482,6 +482,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
         file_stamp(&engine_dir.join("boot.js")),
         file_stamp(&engine_dir.join("reveal.js")),
         file_stamp(&engine_dir.join("periodic.js")),
+        file_stamp(&engine_dir.join("bgm.js")),
     ];
     let mut last_scan = Instant::now() - Duration::from_secs(10);
 
@@ -496,6 +497,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                 file_stamp(&engine_dir.join("boot.js")),
                 file_stamp(&engine_dir.join("reveal.js")),
                 file_stamp(&engine_dir.join("periodic.js")),
+        file_stamp(&engine_dir.join("bgm.js")),
             ];
             if cur_themes != last_themes_stamp
                 || cur_engine != last_engine_stamp

@@ -15,6 +15,52 @@ Write-Host "  Antigravity Sci-Fi + Periodic Table All-in-One Pack Installer" -Fo
 Write-Host "======================================================================" -ForegroundColor Cyan
 Write-Host ""
 
+# 0. Auto-migrate user config & custom media from any previous install folder (for smooth upgrades!)
+try {
+    $ExistingTask = Get-ScheduledTask -TaskName 'AntigravityCustomTheme' -ErrorAction SilentlyContinue
+    if ($ExistingTask -and $ExistingTask.Actions) {
+        $PrevRoot = $null
+        foreach ($act in $ExistingTask.Actions) {
+            if ($act.Arguments -match '--root\s+"([^"]+)"') {
+                $PrevRoot = $Matches[1]
+                break
+            } elseif ($act.Execute -and (Test-Path $act.Execute)) {
+                $cand = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $act.Execute))
+                if (Test-Path (Join-Path $cand 'themes')) { $PrevRoot = $cand; break }
+            }
+        }
+        if ($PrevRoot -and (Test-Path $PrevRoot)) {
+            $NormPrev = [System.IO.Path]::GetFullPath($PrevRoot).TrimEnd('\')
+            $NormCurr = [System.IO.Path]::GetFullPath($RepoRoot).TrimEnd('\')
+            if ($NormPrev -ine $NormCurr) {
+                $OldCfg = Join-Path $NormPrev 'theme_config.json'
+                $NewCfg = Join-Path $NormCurr 'theme_config.json'
+                if ((Test-Path $OldCfg) -and -not (Test-Path $NewCfg)) {
+                    Copy-Item -Path $OldCfg -Destination $NewCfg -Force
+                    Write-Host "[Upgrade] Migrated theme_config.json from previous install ($NormPrev)" -ForegroundColor Yellow
+                }
+                $OldMedia = Join-Path $NormPrev 'themes\user_media'
+                $NewMedia = Join-Path $NormCurr 'themes\user_media'
+                if (Test-Path $OldMedia) {
+                    New-Item -ItemType Directory -Force -Path $NewMedia | Out-Null
+                    $OldFiles = Get-ChildItem -Path $OldMedia -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne '.gitkeep' }
+                    $CopiedCount = 0
+                    foreach ($mf in $OldFiles) {
+                        $dstFile = Join-Path $NewMedia $mf.Name
+                        if (-not (Test-Path $dstFile)) {
+                            Copy-Item -Path $mf.FullName -Destination $dstFile -Force
+                            $CopiedCount++
+                        }
+                    }
+                    if ($CopiedCount -gt 0) {
+                        Write-Host "[Upgrade] Migrated $CopiedCount custom media file(s) from previous install" -ForegroundColor Yellow
+                    }
+                }
+            }
+        }
+    }
+} catch {}
+
 # 1. Ensure Rust binaries exist (Release ZIP already ships pre-built .exe!)
 if (-not (Test-Path $CliExe) -or -not (Test-Path $DaemonExe)) {
     $CargoCmd = Get-Command cargo -ErrorAction SilentlyContinue

@@ -41,7 +41,7 @@ jobs:
           foreach ($d in @('src','engine','plugins','references','scripts','tests','docs','themes')) {
             if (Test-Path $d) { Copy-Item $d (Join-Path $stage $d) -Recurse -Force }
           }
-          foreach ($f in @('Cargo.toml','Cargo.lock','LICENSE','README.md','INSTALL.bat','UNINSTALL.bat','agy-theme.bat','install.sh','uninstall.sh','INSTALL-MAC.command','UNINSTALL-MAC.command','LAUNCH-ANTIGRAVITY-MAC.command')) {
+          foreach ($f in @('Cargo.toml','Cargo.lock','LICENSE','README.md','INSTALL.bat','UPDATE.bat','UNINSTALL.bat','agy-theme.bat','install.sh','update.sh','uninstall.sh','INSTALL-MAC.command','UPDATE-MAC.command','UNINSTALL-MAC.command','LAUNCH-ANTIGRAVITY-MAC.command')) {
             if (Test-Path $f) { Copy-Item $f (Join-Path $stage $f) -Force }
           }
           Copy-Item "target\x86_64-pc-windows-msvc\release\agy-theme.exe" "$stage\target\release\agy-theme.exe" -Force
@@ -49,7 +49,7 @@ jobs:
 
           & "$stage\target\release\agy-theme.exe" --root $stage build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($js in @('theme_payload.js','boot.js','studio.js','reveal.js','periodic.js')) {
+          foreach ($js in @('theme_payload.js','boot.js','studio.js','reveal.js','periodic.js','bgm.js')) {
             node --check "$stage\dist\$js"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
@@ -89,17 +89,17 @@ jobs:
           for d in src engine plugins references scripts tests docs themes; do
             [ -d "$d" ] && cp -R "$d" "$STAGE/$d"
           done
-          for f in Cargo.toml Cargo.lock LICENSE README.md INSTALL.bat UNINSTALL.bat agy-theme.bat install.sh uninstall.sh INSTALL-MAC.command UNINSTALL-MAC.command LAUNCH-ANTIGRAVITY-MAC.command; do
+          for f in Cargo.toml Cargo.lock LICENSE README.md INSTALL.bat UPDATE.bat UNINSTALL.bat agy-theme.bat install.sh update.sh uninstall.sh INSTALL-MAC.command UPDATE-MAC.command UNINSTALL-MAC.command LAUNCH-ANTIGRAVITY-MAC.command; do
             [ -f "$f" ] && cp "$f" "$STAGE/$f"
           done
           cp "target/x86_64-unknown-linux-gnu/release/agy-theme" "$STAGE/target/release/agy-theme"
           cp "target/x86_64-unknown-linux-gnu/release/agy-theme-daemon" "$STAGE/target/release/agy-theme-daemon"
           chmod +x "$STAGE/target/release/agy-theme" "$STAGE/target/release/agy-theme-daemon" \
-            "$STAGE/install.sh" "$STAGE/uninstall.sh" "$STAGE/scripts/install-unix.sh" \
-            "$STAGE/INSTALL-MAC.command" "$STAGE/UNINSTALL-MAC.command" "$STAGE/LAUNCH-ANTIGRAVITY-MAC.command"
+            "$STAGE/install.sh" "$STAGE/update.sh" "$STAGE/uninstall.sh" "$STAGE/scripts/install-unix.sh" \
+            "$STAGE/INSTALL-MAC.command" "$STAGE/UPDATE-MAC.command" "$STAGE/UNINSTALL-MAC.command" "$STAGE/LAUNCH-ANTIGRAVITY-MAC.command"
 
           "$STAGE/target/release/agy-theme" --root "$STAGE" build
-          for js in theme_payload.js boot.js studio.js reveal.js periodic.js; do
+          for js in theme_payload.js boot.js studio.js reveal.js periodic.js bgm.js; do
             node --check "$STAGE/dist/$js"
           done
 
@@ -144,18 +144,18 @@ jobs:
             for d in src engine plugins references scripts tests docs themes; do
               [ -d "$d" ] && cp -R "$d" "$STAGE/$d"
             done
-            for f in Cargo.toml Cargo.lock LICENSE README.md INSTALL.bat UNINSTALL.bat agy-theme.bat install.sh uninstall.sh INSTALL-MAC.command UNINSTALL-MAC.command LAUNCH-ANTIGRAVITY-MAC.command; do
+            for f in Cargo.toml Cargo.lock LICENSE README.md INSTALL.bat UPDATE.bat UNINSTALL.bat agy-theme.bat install.sh update.sh uninstall.sh INSTALL-MAC.command UPDATE-MAC.command UNINSTALL-MAC.command LAUNCH-ANTIGRAVITY-MAC.command; do
               [ -f "$f" ] && cp "$f" "$STAGE/$f"
             done
             cp "target/${TARGET}/release/agy-theme" "$STAGE/target/release/agy-theme"
             cp "target/${TARGET}/release/agy-theme-daemon" "$STAGE/target/release/agy-theme-daemon"
             chmod +x "$STAGE/target/release/agy-theme" "$STAGE/target/release/agy-theme-daemon" \
-              "$STAGE/install.sh" "$STAGE/uninstall.sh" "$STAGE/scripts/install-unix.sh" \
-              "$STAGE/INSTALL-MAC.command" "$STAGE/UNINSTALL-MAC.command" "$STAGE/LAUNCH-ANTIGRAVITY-MAC.command"
+              "$STAGE/install.sh" "$STAGE/update.sh" "$STAGE/uninstall.sh" "$STAGE/scripts/install-unix.sh" \
+              "$STAGE/INSTALL-MAC.command" "$STAGE/UPDATE-MAC.command" "$STAGE/UNINSTALL-MAC.command" "$STAGE/LAUNCH-ANTIGRAVITY-MAC.command"
 
             # Always use the native x86_64 macOS binary to build dist/ cleanly
             ./target/x86_64-apple-darwin/release/agy-theme --root "$STAGE" build
-            for js in theme_payload.js boot.js studio.js reveal.js periodic.js; do
+            for js in theme_payload.js boot.js studio.js reveal.js periodic.js bgm.js; do
               node --check "$STAGE/dist/$js"
             done
 
@@ -195,8 +195,12 @@ jobs:
             - **Linux (x86_64):** `*-linux-x64.tar.gz` → แตกไฟล์แล้วรัน `chmod +x install.sh && ./install.sh`
 
             ### ฟีเจอร์ที่รวมอยู่ในชุดนี้
+            - **ซิงก์เพลงพื้นหลังอัตโนมัติ (YouTube / YouTube Playlist / Spotify / MP3):** แค่วางลิงก์ในหน้า Custom Theme Studio ระบบดึงลิสต์เพลงและเล่นอัตโนมัติทันที (ลิงก์ Spotify จับคู่เพลงเต็มให้อัตโนมัติ, คุมเสียง + หรี่เสียงตอน Boot + วนลิสต์ครบ)
             - **Sci-Fi Boot Intro HUD (ไทย / อังกฤษ)** + **เสียง Akari Sci-Fi** + **ซาวด์ Pixabay Sci-Fi จริง**
             - **ตารางธาตุ 118 ธาตุเลือกโมเดล (ทั้ง 2 แบบ):** ป๊อปอัปในช่องแชต + **Elements Sidecar Plugin**
-            - **Custom Theme Studio (ไทย / อังกฤษ):** เปลี่ยนชื่อ `OPERATOR` / `UID`, อัปโหลดเสียงตัวละคร & เสียง SFX เองได้, วอลเปเปอร์เคลื่อนไหว 4 พรีเซ็ต
+            - **Custom Theme Studio (ไทย / อังกฤษ):** เปลี่ยนชื่อ `OPERATOR` / `UID`, อัปโหลดเสียงตัวละคร & เสียง SFX เองได้, วอลเปเปอร์เคลื่อนไหว 4 พรีเซ็ต, ปุ่ม `🔄 เช็กอัปเดต` ในตัว
+            - **อัปเดตเวอร์ชันใหม่แบบไม่เสียค่าเดิม:**
+              - **ผู้ใช้เวอร์ชัน `v1.3.0+`:** ดับเบิลคลิก **`UPDATE.bat`** (Windows) / **`UPDATE-MAC.command`** (macOS) / `./update.sh` (Linux)
+              - **ผู้ใช้เวอร์ชันเก่า (`v1.0–v1.2.1`):** โหลดไฟล์ใหม่แล้วรัน **`INSTALL.bat`** / **`INSTALL-MAC.command`** / `./install.sh` ได้เลย ระบบจะย้ายการตั้งค่า (`theme_config.json`) และไฟล์เพลง/รูปเดิม (`themes/user_media/`) ตามมาให้อัตโนมัติ!
             - **ถอนการติดตั้งสะอาด 100%:** `UNINSTALL.bat` (Windows) / `UNINSTALL-MAC.command` (macOS) / `./uninstall.sh` (Linux)
           files: dist-all/*
