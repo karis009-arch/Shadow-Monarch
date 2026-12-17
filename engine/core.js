@@ -74,10 +74,16 @@
   const STORAGE_BOOT_SFX_REVERB = 'agy_boot_sfx_reverb_v3';
   const STORAGE_BOOT_VOICE_VOL = 'agy_boot_voice_vol_v3';
   const STORAGE_BOOT_VOICE_MODE = 'agy_boot_voice_mode_v3';
+  const STORAGE_BOOT_VOICE_TONE = 'agy_boot_voice_tone_v3';
+  const STORAGE_BOOT_VOICE_PITCH = 'agy_boot_voice_pitch_v3';
   const STORAGE_BOOT_VOICES = 'agy_boot_voices_v3';
   const STORAGE_BOOT_SFX_FILES = 'agy_boot_sfx_files_v3';
   const STORAGE_BOOT_OPERATOR = 'agy_boot_operator_v3';
   const STORAGE_BOOT_UID = 'agy_boot_uid_v3';
+  const STORAGE_BOOT_PLAYER = 'agy_boot_player_v3';
+  const STORAGE_BOOT_PLAYER_UID = 'agy_boot_player_uid_v3';
+  const STORAGE_BOOT_PLAYER_TITLE = 'agy_boot_player_title_v3';
+  const STORAGE_BOOT_BG = 'agy_boot_bg_v3';
   const STORAGE_PERIODIC_PICKER = 'agy_periodic_picker_v3';
   const STORAGE_BGM_ENABLED = 'agy_bgm_enabled_v3';
   const STORAGE_BGM_VOL = 'agy_bgm_vol_v3';
@@ -86,6 +92,26 @@
   const STORAGE_BGM_LOOP = 'agy_bgm_loop_v3';
   const GREETING_RX = /^(?:Hey\s+[^,]{1,40},\s+what\s+should\s+we\s+build\s+today\??|Good\s+to\s+see\s+you,\s+[^.]{1,40}\.\s+What'?s\s+next\??|What\s+(?:should|are)\s+we\s+build(?:ing)?\s+today\??|Welcome\s+back[,.!\s]+[^.!?]{0,40}(?:[.!?]\s*(?:Where\s+should\s+we\s+pick\s+up|What'?s\s+next|What\s+should\s+we\s+build)[^.!?]{0,40}[.!?]?)?|Where\s+should\s+we\s+pick\s+up\??|Ready\s+(?:to\s+build|when\s+you\s+are)[,.!\s]*.*)$/i;
 
+  const SYSTEM_BUBBLE_KEY = 'System Window';
+  const SYSTEM_BUBBLE_BG = 'radial-gradient(circle at 50% 18%,rgba(14,116,204,0.22) 0%,rgba(3,10,26,0.92) 72%),linear-gradient(160deg,rgba(4,16,38,0.94) 0%,rgba(2,8,20,0.97) 100%)';
+  const SYSTEM_BUBBLE_THEME = {
+    primary: '#38bdf8',
+    secondary: '#60a5fa',
+    glow: 'rgba(56,189,248,0.45)',
+    bg: SYSTEM_BUBBLE_BG,
+    frameBg: 'linear-gradient(180deg,#7dd3fc 0%,rgba(37,99,235,0.65) 50%,#7dd3fc 100%)',
+    textColor: '#f0f9ff',
+    borderColor: 'rgba(56,189,248,0.72)',
+    innerBorder: '1px solid rgba(186,230,253,0.58)',
+    aiCardBg: SYSTEM_BUBBLE_BG,
+    aiCardBorder: 'rgba(125,211,252,0.52)',
+    inputGlassBg: 'rgba(4,14,34,0.68)',
+    inputCardBg: SYSTEM_BUBBLE_BG,
+    isSystem: true,
+    isOrnament: false,
+    sticker: ''
+  };
+  function resolveBubbleTheme(n, fb) { return n === SYSTEM_BUBBLE_KEY ? SYSTEM_BUBBLE_THEME : (THEMES[n] || fb); }
   const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
   const INPUT_STYLES = {
@@ -332,6 +358,14 @@
     window.__AGY_STATE_CACHE__ = null;
   }
 
+  function normalizeBootBgItem(raw) {
+    if (!raw) return null;
+    const kOf = (u, k) => (k === 'video' || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u) || /^data:video\//i.test(u) ? 'video' : 'image');
+    if (typeof raw === 'string' && raw.trim()) { const u = raw.trim(); return { url: u, name: deriveMediaName(u, 'Boot Background'), kind: kOf(u) }; }
+    if (typeof raw === 'object' && raw.url) { const u = String(raw.url).trim(); if (u) return { url: u, name: String(raw.name || deriveMediaName(u, 'Boot Background')), kind: kOf(u, raw.kind) }; }
+    return null;
+  }
+
   function getState() {
     if (window.__AGY_STATE_CACHE__) {
       return window.__AGY_STATE_CACHE__;
@@ -340,7 +374,7 @@
     const rawTheme = localStorage.getItem(STORAGE_THEME) || init.themeName || DEFAULT_THEME_KEY;
     const themeName = THEMES[rawTheme] ? rawTheme : DEFAULT_THEME_KEY;
     const rawBubble = localStorage.getItem(STORAGE_BUBBLE) || init.bubbleName || themeName;
-    const bubbleName = THEMES[rawBubble] ? rawBubble : themeName;
+    const bubbleName = (rawBubble === SYSTEM_BUBBLE_KEY || THEMES[rawBubble]) ? rawBubble : themeName;
     const inputStyle = localStorage.getItem(STORAGE_INPUT) || init.inputStyle || 'sync';
     const dimming = parseInt(localStorage.getItem(STORAGE_DIMMING) || (init.dimming !== undefined ? init.dimming : '69'), 10);
     const wpEnabled = localStorage.getItem(STORAGE_WP_ENABLED) !== null
@@ -407,9 +441,17 @@
       ? Math.max(0, Math.min(100, parseInt(rawBootVoiceVol, 10)))
       : 92;
     const rawVoiceMode = localStorage.getItem(STORAGE_BOOT_VOICE_MODE) ?? init.bootVoiceMode;
-    const bootVoiceMode = (rawVoiceMode === 'scifi' || rawVoiceMode === 'raw' || rawVoiceMode === 'tawa')
+    const bootVoiceMode = (rawVoiceMode === 'scifi' || rawVoiceMode === 'raw' || rawVoiceMode === 'tawa' || rawVoiceMode === 'male')
       ? rawVoiceMode
       : 'scifi';
+    const rawVoiceTone = localStorage.getItem(STORAGE_BOOT_VOICE_TONE) ?? init.bootVoiceTone;
+    const bootVoiceTone = (rawVoiceTone === 'male' || rawVoiceTone === 'system_male' || rawVoiceTone === 'normal')
+      ? rawVoiceTone
+      : 'normal';
+    const rawVoicePitch = localStorage.getItem(STORAGE_BOOT_VOICE_PITCH) ?? init.bootVoicePitch;
+    const bootVoicePitch = rawVoicePitch !== undefined && rawVoicePitch !== null && rawVoicePitch !== ''
+      ? Math.max(65, Math.min(125, parseInt(rawVoicePitch, 10) || 100))
+      : 100;
     let bootVoices = { v1: null, v2: null, v3: null, v4: null };
     try {
       const rawBv = localStorage.getItem(STORAGE_BOOT_VOICES);
@@ -440,8 +482,19 @@
         });
       }
     } catch (e) {}
-    const bootOperatorName = String(localStorage.getItem(STORAGE_BOOT_OPERATOR) ?? init.bootOperatorName ?? 'OPERATOR').trim() || 'OPERATOR';
-    const bootOperatorUid = String(localStorage.getItem(STORAGE_BOOT_UID) ?? init.bootOperatorUid ?? 'AGY-0001').trim() || 'AGY-0001';
+    const legacyOpName = String(localStorage.getItem(STORAGE_BOOT_OPERATOR) ?? init.bootOperatorName ?? '').trim();
+    const rawPlayerName = localStorage.getItem(STORAGE_BOOT_PLAYER) ?? init.bootPlayerName ?? (legacyOpName && legacyOpName !== 'OPERATOR' ? legacyOpName : '');
+    const bootPlayerName = String(rawPlayerName || 'Player').trim() || 'Player';
+    const bootPlayerUid = String(localStorage.getItem(STORAGE_BOOT_PLAYER_UID) ?? init.bootPlayerUid ?? localStorage.getItem(STORAGE_BOOT_UID) ?? init.bootOperatorUid ?? 'AGY-0001').trim() || 'AGY-0001';
+    const bootPlayerTitle = String(localStorage.getItem(STORAGE_BOOT_PLAYER_TITLE) ?? init.bootPlayerTitle ?? 'Shadow Monarch').trim() || 'Shadow Monarch';
+    const bootOperatorName = bootPlayerName;
+    const bootOperatorUid = bootPlayerUid;
+    let bootBg = null;
+    try {
+      const rawBb = localStorage.getItem(STORAGE_BOOT_BG);
+      const srcBb = rawBb !== null ? JSON.parse(rawBb) : (init.bootBg ?? null);
+      bootBg = normalizeBootBgItem(srcBb);
+    } catch (e) {}
     const periodicPicker = localStorage.getItem(STORAGE_PERIODIC_PICKER) !== null
       ? localStorage.getItem(STORAGE_PERIODIC_PICKER) !== 'false'
       : (init.periodicPicker !== undefined ? init.periodicPicker : true);
@@ -520,7 +573,7 @@
       userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius,
       bootIntro, sketchReveal, tawaGreeting,
       bootSfxEnabled, bootSfxVol, bootSfxStyle, bootSfxGrit, bootSfxReverb,
-      bootVoiceVol, bootVoiceMode, bootVoices, bootSfxFiles, bootOperatorName, bootOperatorUid,
+      bootVoiceVol, bootVoiceMode, bootVoiceTone, bootVoicePitch, bootVoices, bootSfxFiles, bootPlayerName, bootPlayerUid, bootPlayerTitle, bootOperatorName, bootOperatorUid, bootBg,
       periodicPicker,
       bgmEnabled, bgmVol, bgmTrack, bgmList, bgmLoop
     };
@@ -1102,7 +1155,17 @@
     clearBootTimers();
     stopBootAudio();
     const ov = document.getElementById('agy-boot-overlay');
-    if (ov) ov.remove();
+    if (ov) {
+      const bv = ov.querySelector('.agy-boot-bg-video');
+      if (bv) {
+        try {
+          bv.pause();
+          bv.removeAttribute('src');
+          bv.load();
+        } catch (e) {}
+      }
+      ov.remove();
+    }
     const fl = document.getElementById('agy-flash-curtain');
     if (fl) fl.remove();
     const st = document.getElementById('agy-boot-styles');
@@ -1245,17 +1308,44 @@
       if (overrides.bootVoiceMode !== undefined) {
         localStorage.setItem(STORAGE_BOOT_VOICE_MODE, String(st.bootVoiceMode));
       }
+      if (overrides.bootVoiceTone !== undefined) {
+        localStorage.setItem(STORAGE_BOOT_VOICE_TONE, String(st.bootVoiceTone));
+      }
+      if (overrides.bootVoicePitch !== undefined) {
+        localStorage.setItem(STORAGE_BOOT_VOICE_PITCH, String(st.bootVoicePitch));
+      }
       if (overrides.bootVoices !== undefined) {
         localStorage.setItem(STORAGE_BOOT_VOICES, JSON.stringify(st.bootVoices));
       }
       if (overrides.bootSfxFiles !== undefined) {
         localStorage.setItem(STORAGE_BOOT_SFX_FILES, JSON.stringify(st.bootSfxFiles));
       }
-      if (overrides.bootOperatorName !== undefined) {
-        localStorage.setItem(STORAGE_BOOT_OPERATOR, String(st.bootOperatorName));
+      if (overrides.bootPlayerName !== undefined || overrides.bootOperatorName !== undefined) {
+        const nextPlayer = String(
+          overrides.bootPlayerName !== undefined ? overrides.bootPlayerName : overrides.bootOperatorName
+        ).trim() || 'Player';
+        st.bootPlayerName = nextPlayer;
+        st.bootOperatorName = nextPlayer;
+        localStorage.setItem(STORAGE_BOOT_PLAYER, nextPlayer);
+        localStorage.setItem(STORAGE_BOOT_OPERATOR, nextPlayer);
       }
-      if (overrides.bootOperatorUid !== undefined) {
-        localStorage.setItem(STORAGE_BOOT_UID, String(st.bootOperatorUid));
+      if (overrides.bootPlayerUid !== undefined || overrides.bootOperatorUid !== undefined) {
+        const nextUid = String(
+          overrides.bootPlayerUid !== undefined ? overrides.bootPlayerUid : overrides.bootOperatorUid
+        ).trim() || 'AGY-0001';
+        st.bootPlayerUid = nextUid;
+        st.bootOperatorUid = nextUid;
+        localStorage.setItem(STORAGE_BOOT_PLAYER_UID, nextUid);
+        localStorage.setItem(STORAGE_BOOT_UID, nextUid);
+      }
+      if (overrides.bootPlayerTitle !== undefined) {
+        const nextTitle = String(overrides.bootPlayerTitle).trim() || 'Shadow Monarch';
+        st.bootPlayerTitle = nextTitle;
+        localStorage.setItem(STORAGE_BOOT_PLAYER_TITLE, nextTitle);
+      }
+      if (overrides.bootBg !== undefined) {
+        st.bootBg = normalizeBootBgItem(overrides.bootBg);
+        localStorage.setItem(STORAGE_BOOT_BG, JSON.stringify(st.bootBg));
       }
       if (overrides.periodicPicker !== undefined) {
         localStorage.setItem(STORAGE_PERIODIC_PICKER, String(st.periodicPicker));
@@ -1283,7 +1373,8 @@
     }
 
     const mainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY];
-    const bubbleTheme = THEMES[st.bubbleName] || mainTheme;
+    const bubbleTheme = resolveBubbleTheme(st.bubbleName, mainTheme);
+    const isSysBubble = Boolean(bubbleTheme.isSystem);
     const wpUrl = toShortBlobUrl(resolveMediaUrl(st.customWp || mainTheme.wallpaper || ''));
     const wpVideoUrl = resolveMediaUrl(st.customVideo || mainTheme.wallpaperVideo || '');
     const isVideoMode = Boolean(st.wpEnabled && st.wpMode === 'video' && wpVideoUrl);
@@ -1585,16 +1676,17 @@
       }
     ` : '';
 
-    const aiCardCss = mainTheme.aiCardBg ? `
+    const aiBg = isSysBubble ? SYSTEM_BUBBLE_THEME.aiCardBg : mainTheme.aiCardBg;
+    const aiBorder = isSysBubble ? SYSTEM_BUBBLE_THEME.aiCardBorder : (mainTheme.aiCardBorder || (isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.1)'));
+    const aiCardCss = aiBg ? `
       /* Translucent reading card for AI responses (zero live backdrop-filter for max 120fps scroll) */
       .agy-shell [data-testid="agent-response"] {
-        background: ${mainTheme.aiCardBg} !important;
-        ${isLight ? `color: ${uiInk} !important;` : ''}
+        background: ${aiBg} !important;
+        ${isLight && !isSysBubble ? `color: ${uiInk} !important;` : ''}
         backdrop-filter: none !important;
-        border: 1px solid ${mainTheme.aiCardBorder || (isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.1)')} !important;
-        border-radius: 14px !important;
+        border: 1px solid ${aiBorder} !important;
+        ${isSysBubble ? 'border-top:2px solid #7dd3fc !important;border-bottom:2px solid #7dd3fc !important;border-radius:3px !important;box-shadow:0 0 18px rgba(56,189,248,0.24),inset 0 0 22px rgba(37,99,235,0.18) !important;' : `border-radius: 14px !important;box-shadow: ${isLight ? '0 4px 14px rgba(15, 23, 42, 0.08)' : '0 4px 14px rgba(0, 0, 0, 0.28)'} !important;`}
         padding: 12px 16px !important;
-        box-shadow: ${isLight ? '0 4px 14px rgba(15, 23, 42, 0.08)' : '0 4px 14px rgba(0, 0, 0, 0.28)'} !important;
         box-sizing: border-box !important;
         overflow: hidden !important;
       }
@@ -1841,14 +1933,15 @@
       /* User Chat Bubble Double-Border Frame & Ornament */
       .agy-user-bubble-frame {
         background: ${bubbleTheme.frameBg} !important;
-        border-radius: ${bubbleTheme.isScroll ? '6px' : '14px'} !important;
-        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 12px ${bubbleTheme.glow} !important;
+        border-radius: ${isSysBubble ? '3px' : (bubbleTheme.isScroll ? '6px' : '14px')} !important;
+        box-shadow: ${isSysBubble ? '0 -2px 12px rgba(56,189,248,0.52),0 2px 14px rgba(37,99,235,0.65),0 0 22px rgba(56,189,248,0.26)' : `0 4px 18px rgba(0, 0, 0, 0.45), 0 0 12px ${bubbleTheme.glow}`} !important;
+        ${isSysBubble ? 'border-top:2px solid #7dd3fc !important;border-bottom:2px solid #7dd3fc !important;' : ''}
         position: relative !important;
         overflow: visible !important;
         padding: 1.2px !important;
       }
 
-      .agy-user-bubble-frame::after {
+      ${isSysBubble ? `.agy-user-bubble-frame::before,.agy-user-bubble-frame::after{content:"";position:absolute;left:-5px;right:-5px;height:2px;background:linear-gradient(90deg,transparent,#bae6fd 18%,#38bdf8 50%,#bae6fd 82%,transparent);box-shadow:0 0 10px #38bdf8,0 0 18px rgba(37,99,235,0.88);pointer-events:none;}.agy-user-bubble-frame::before{top:-2px;}.agy-user-bubble-frame::after{bottom:-2px;}` : `.agy-user-bubble-frame::after {
         content: "";
         position: absolute;
         top: 3px;
@@ -1860,14 +1953,15 @@
         background-repeat: no-repeat;
         pointer-events: none;
         opacity: ${bubbleTheme.isOrnament ? '0.85' : '0.65'};
-      }
+      }`}
 
       .agy-user-bubble {
         background: ${bubbleTheme.bg} !important;
-        border-radius: ${bubbleTheme.isScroll ? '5px' : '13px'} !important;
+        border-radius: ${isSysBubble ? '2px' : (bubbleTheme.isScroll ? '5px' : '13px')} !important;
         padding: 8px 16px !important;
         color: ${bubbleTheme.textColor} !important;
         border: ${innerBubbleBorder} !important;
+        ${isSysBubble ? 'box-shadow:inset 0 0 18px rgba(37,99,235,0.22) !important;text-shadow:0 0 8px rgba(56,189,248,0.42);' : ''}
         overflow: visible !important;
         font-weight: 450 !important;
       }
@@ -1879,17 +1973,18 @@
       /* Double-Border Input Composer */
       .surface-composer {
         background: ${inputOuterBorder} !important;
-        border-radius: 16px !important;
+        border-radius: ${isSysBubble ? '3px' : '16px'} !important;
         padding: 1.5px !important;
-        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 0 14px ${bubbleTheme.glow} !important;
+        ${isSysBubble ? 'border-top:2px solid #7dd3fc !important;border-bottom:2px solid #7dd3fc !important;box-shadow:0 -2px 12px rgba(56,189,248,0.42),0 4px 20px rgba(37,99,235,0.55),0 0 22px rgba(56,189,248,0.22) !important;' : `box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 0 14px ${bubbleTheme.glow} !important;`}
         position: relative !important;
       }
 
       .surface-composer-card {
         background: ${inputCardBg} !important;
         backdrop-filter: none !important;
-        border-radius: 14.5px !important;
+        border-radius: ${isSysBubble ? '2px' : '14.5px'} !important;
         border: ${bubbleTheme.innerBorder || '1px solid rgba(255, 255, 255, 0.07)'} !important;
+        ${isSysBubble ? 'box-shadow:inset 0 0 18px rgba(37,99,235,0.22) !important;' : ''}
       }
 
       /* High-contrast pill badges for top composer bar (adaptive light/dark theme) */
@@ -2584,15 +2679,68 @@
     }
   }
 
-  function playOneShotTaskAudio(rawUrl, volPercent = 85) {
+  function applyVoiceToneFilter(audio, pitchPct = 100, toneMode = 'normal') {
+    const rate = Math.max(0.65, Math.min(1.25, (Number(pitchPct) || 100) / 100));
+    try {
+      audio.preservesPitch = false;
+      audio.mozPreservesPitch = false;
+      audio.webkitPreservesPitch = false;
+      audio.playbackRate = rate;
+    } catch (e) {}
+    if (toneMode !== 'male' && toneMode !== 'system_male') return null;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      const ac = window.__AGY_VOICE_AC__ && window.__AGY_VOICE_AC__.state !== 'closed'
+        ? window.__AGY_VOICE_AC__
+        : (window.__AGY_VOICE_AC__ = new AC());
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+      const src = ac.createMediaElementSource(audio);
+      const low = ac.createBiquadFilter();
+      low.type = 'lowshelf';
+      low.frequency.value = 185;
+      low.gain.value = 6.5;
+      const high = ac.createBiquadFilter();
+      high.type = 'highshelf';
+      high.frequency.value = 2800;
+      high.gain.value = toneMode === 'system_male' ? -1.5 : -4.0;
+      src.connect(low);
+      low.connect(high);
+      high.connect(ac.destination);
+      if (toneMode === 'system_male') {
+        const d = ac.createDelay(0.1);
+        d.delayTime.value = 0.011;
+        const fb = ac.createGain();
+        fb.gain.value = 0.18;
+        const wet = ac.createGain();
+        wet.gain.value = 0.22;
+        high.connect(d);
+        d.connect(fb);
+        fb.connect(d);
+        d.connect(wet);
+        wet.connect(ac.destination);
+      }
+      return () => { try { src.disconnect(); low.disconnect(); high.disconnect(); } catch (e) {} };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function playOneShotTaskAudio(rawUrl, volPercent = 85, voiceOpts = null) {
     const resolved = resolveMediaUrl(rawUrl);
     if (!resolved) return;
     stopTaskAudio();
     try {
-      const audio = new Audio(resolved);
+      const audio = new Audio();
+      if (!/^(?:data|blob|file):/i.test(resolved)) audio.crossOrigin = 'anonymous';
+      audio.src = resolved;
       audio.volume = Math.max(0, Math.min(1, (Number.isFinite(Number(volPercent)) ? Number(volPercent) : 85) / 100));
+      const disconnectFx = voiceOpts
+        ? applyVoiceToneFilter(audio, voiceOpts.pitch ?? 100, voiceOpts.tone || 'normal')
+        : null;
       window.__AGY_TASK_AUDIO__ = audio;
       const cleanup = () => {
+        if (disconnectFx) disconnectFx();
         try {
           audio.pause();
           audio.removeAttribute('src');
@@ -2776,7 +2924,7 @@
   }
 
   window.__AGY_INTERNAL__ = {
-    THEMES, BOOT_ASSETS, THEME_KEYS, DEFAULT_THEME_KEY,
+    THEMES, BOOT_ASSETS, THEME_KEYS, DEFAULT_THEME_KEY, SYSTEM_BUBBLE_KEY, SYSTEM_BUBBLE_THEME,
     STORAGE_THEME, STORAGE_BUBBLE, STORAGE_INPUT, STORAGE_DIMMING,
     STORAGE_WP_ENABLED, STORAGE_WP_MODE, STORAGE_CUSTOM_WP, STORAGE_CUSTOM_VIDEO,
     STORAGE_TASK_VOICE_ENABLED, STORAGE_TASK_VOICE_VOL, STORAGE_CUSTOM_GREETINGS,
@@ -2785,7 +2933,7 @@
     STORAGE_SKETCH_REVEAL, STORAGE_TAWA_GREETING,
     STORAGE_BOOT_SFX_ENABLED, STORAGE_BOOT_SFX_VOL, STORAGE_BOOT_SFX_STYLE,
     STORAGE_BOOT_SFX_GRIT, STORAGE_BOOT_SFX_REVERB, STORAGE_BOOT_VOICE_VOL,
-    STORAGE_BOOT_VOICE_MODE, STORAGE_BOOT_VOICES, STORAGE_BOOT_SFX_FILES, STORAGE_BOOT_OPERATOR, STORAGE_BOOT_UID, STORAGE_PERIODIC_PICKER,
+    STORAGE_BOOT_VOICE_MODE, STORAGE_BOOT_VOICE_TONE, STORAGE_BOOT_VOICE_PITCH, STORAGE_BOOT_VOICES, STORAGE_BOOT_SFX_FILES, STORAGE_BOOT_OPERATOR, STORAGE_BOOT_UID, STORAGE_BOOT_PLAYER, STORAGE_BOOT_PLAYER_UID, STORAGE_BOOT_PLAYER_TITLE, STORAGE_BOOT_BG, STORAGE_PERIODIC_PICKER,
     STORAGE_BGM_ENABLED, STORAGE_BGM_VOL, STORAGE_BGM_TRACK, STORAGE_BGM_LIST, STORAGE_BGM_LOOP,
     CHECK_SVG, INPUT_STYLES,
     escapeHtml, canonicalMediaKey, isSameMediaUrl, deriveMediaName,
@@ -2793,7 +2941,7 @@
     normalizeGreetingLines, getState, resolveMediaUrl, sanitizeCssUrl,
     findActiveShell, clearRevealRaf, clearBootTimers, stopBootAudio,
     teardownBootOverlay, scheduleRevealWhenReady, applyTheme,
-    syncEmptyGreeting, playOneShotTaskAudio, playRandomTaskVoice,
+    syncEmptyGreeting, applyVoiceToneFilter, playOneShotTaskAudio, playRandomTaskVoice,
     syncBgmAudio, toggleBgmPlayPause, stopBgmAudio, isBgmPlaying, stepBgmTrack, syncMusicFromLink,
     mountBootSequence, triggerSketchBloomReveal
   };

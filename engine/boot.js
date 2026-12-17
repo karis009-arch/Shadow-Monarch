@@ -7,6 +7,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     sanitizeCssUrl,
     clearBootTimers,
     stopBootAudio,
+    applyVoiceToneFilter,
     teardownBootOverlay,
     scheduleRevealWhenReady,
   } = ctx;
@@ -20,8 +21,11 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     const safeEsc = typeof escapeHtml === 'function'
       ? escapeHtml
       : (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const opName = String(st.bootOperatorName || 'OPERATOR').trim() || 'OPERATOR';
-    const opUid = String(st.bootOperatorUid || 'AGY-0001').trim() || 'AGY-0001';
+    const playerName = String(
+      st.bootPlayerName || (st.bootOperatorName && st.bootOperatorName !== 'OPERATOR' ? st.bootOperatorName : '') || 'Player'
+    ).trim() || 'Player';
+    const playerUid = String(st.bootPlayerUid || st.bootOperatorUid || 'AGY-0001').trim() || 'AGY-0001';
+    const playerTitle = String(st.bootPlayerTitle || 'Shadow Monarch').trim() || 'Shadow Monarch';
     const sfxEnabled = st.bootSfxEnabled !== false;
     const sfxVolNorm = Math.max(0, Math.min(1, (st.bootSfxVol ?? 66) / 100));
     const sfxStyle = st.bootSfxStyle || 'real';
@@ -30,11 +34,15 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     const sfxRevScale = 0.58 + sfxRevNorm * 0.85;
     const bootVoiceVolNorm = Math.max(0, Math.min(1, (st.bootVoiceVol ?? 92) / 100));
     const voiceMode = st.bootVoiceMode || 'scifi';
+    const voiceTone = st.bootVoiceTone || 'normal';
+    const voicePitchPct = Math.max(65, Math.min(125, Number(st.bootVoicePitch) || 100));
+    const voiceRate = voicePitchPct / 100;
     const customVoices = st.bootVoices || {};
     const customSfxFiles = st.bootSfxFiles || {};
     function pickBootVoiceUrl(num) {
       const c = customVoices['v' + num];
       if (c && c.url) return resolveMediaUrl(c.url);
+      if (voiceMode === 'male') return resolveMediaUrl(`assets/voice/system_male_voice${num}.wav`);
       if (voiceMode === 'raw') return resolveMediaUrl(`assets/voice/akari_raw/akari_voice${num}.mp3`);
       if (voiceMode === 'tawa') return resolveMediaUrl(`assets/voice/tawa_voice${num}.mp3`);
       return resolveMediaUrl(`assets/voice/akari_scifi_voice${num}.mp3`);
@@ -52,7 +60,20 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     });
     const isRealSfx = sfxStyle === 'real';
 
-    const starfieldUrl = sanitizeCssUrl(resolveMediaUrl(BOOT_ASSETS.starfieldBg || 'assets/starfield-boot-bg.jpg'));
+    const rawBootBg = st.bootBg;
+    const customBootBg = typeof rawBootBg === 'string'
+      ? rawBootBg.trim()
+      : (rawBootBg && rawBootBg.url ? String(rawBootBg.url).trim() : '');
+    const isBootVideo = Boolean(
+      customBootBg && (
+        (rawBootBg && typeof rawBootBg === 'object' && rawBootBg.kind === 'video') ||
+        /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(customBootBg) ||
+        /^data:video\//i.test(customBootBg)
+      )
+    );
+    const defaultBootBgUrl = resolveMediaUrl(BOOT_ASSETS.starfieldBg || 'assets/starfield-boot-bg.jpg');
+    const resolvedBootBgUrl = resolveMediaUrl(customBootBg || BOOT_ASSETS.starfieldBg || 'assets/starfield-boot-bg.jpg');
+    const starfieldUrl = sanitizeCssUrl(isBootVideo ? defaultBootBgUrl : resolvedBootBgUrl);
     const iconColorUrl = resolveMediaUrl(BOOT_ASSETS.agyColorIcon || 'assets/agy-icon-color.png');
     const voiceUrls = {
       1: pickBootVoiceUrl(1),
@@ -109,6 +130,19 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         pointer-events: none;
       }
       #agy-boot-overlay.hud-mode .agy-boot-starfield { opacity: 0.55; }
+      #agy-boot-overlay .agy-boot-bg-video {
+        position: absolute;
+        inset: -8px;
+        width: calc(100% + 16px);
+        height: calc(100% + 16px);
+        object-fit: cover;
+        z-index: 0;
+        filter: blur(1.2px) brightness(0.62) contrast(1.08);
+        opacity: 0;
+        transition: opacity 0.85s ease;
+        pointer-events: none;
+      }
+      #agy-boot-overlay.hud-mode .agy-boot-bg-video { opacity: 0.55; }
       #agy-boot-overlay .agy-boot-vignette {
         position: absolute;
         inset: 0;
@@ -132,7 +166,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
 
       #agy-boot-overlay .agy-hud-scanline {
         position: absolute; left: 0; right: 0; height: 46px; z-index: 4; pointer-events: none; opacity: 0;
-        background: linear-gradient(180deg, transparent, rgba(255,255,255,0.08), transparent);
+        background: linear-gradient(180deg, transparent, rgba(56,189,248,0.18), transparent);
       }
       #agy-boot-overlay .agy-hud-scanline.sweep { animation: agyHudScan 0.85s ease-out forwards; }
       @keyframes agyHudScan {
@@ -164,18 +198,20 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
 
       #agy-boot-overlay .agy-boot-brand { display: flex; flex-direction: column; gap: 3px; }
       #agy-boot-overlay .agy-boot-brand strong {
-        font-size: 14px; color: #ffffff; letter-spacing: 0.16em;
+        font-size: 14px; color: #f0f9ff; letter-spacing: 0.16em;
         font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-weight: 700;
+        text-shadow: 0 0 10px rgba(56, 189, 248, 0.72);
       }
-      #agy-boot-overlay .agy-boot-brand .sub-line { font-size: 9px; color: #71717a; letter-spacing: 0.22em; }
-      #agy-boot-overlay .agy-boot-rev { margin-top: 10px; font-size: 9.5px; color: #52525b; display: flex; align-items: center; gap: 8px; }
-      #agy-boot-overlay .agy-boot-rev .blue-rev { color: #60a5fa; }
+      #agy-boot-overlay .agy-boot-brand .sub-line { font-size: 9px; color: #7dd3fc; letter-spacing: 0.22em; }
+      #agy-boot-overlay .agy-boot-rev { margin-top: 10px; font-size: 9.5px; color: #64748b; display: flex; align-items: center; gap: 8px; }
+      #agy-boot-overlay .agy-boot-rev .blue-rev { color: #38bdf8; text-shadow: 0 0 8px rgba(56,189,248,0.6); }
 
       #agy-boot-overlay .agy-boot-skip {
-        cursor: pointer; background: transparent; border: none; color: #71717a;
-        padding: 4px 8px; font-family: inherit; font-size: 10.5px; letter-spacing: 0.16em; transition: color 0.15s ease;
+        cursor: pointer; background: rgba(14, 116, 204, 0.12); border: 1px solid rgba(125, 211, 252, 0.38); color: #bae6fd;
+        padding: 4px 10px; font-family: inherit; font-size: 10.5px; letter-spacing: 0.16em; transition: all 0.15s ease;
+        box-shadow: 0 0 10px rgba(56, 189, 248, 0.18);
       }
-      #agy-boot-overlay .agy-boot-skip:hover { color: #ffffff; }
+      #agy-boot-overlay .agy-boot-skip:hover { color: #ffffff; border-color: #7dd3fc; box-shadow: 0 0 16px rgba(56, 189, 248, 0.55); }
 
       #agy-boot-overlay .agy-boot-stage-wrap {
         position: relative; z-index: 5; flex: 1; display: flex; align-items: center; justify-content: center;
@@ -215,29 +251,127 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       }
 
       #agy-boot-overlay .agy-hud-title {
-        font-family: 'Segoe UI', 'Leelawadee UI', 'Noto Sans Thai', system-ui, sans-serif; font-size: 26px; font-weight: 500; letter-spacing: 0.08em; color: #f4f4f5;
+        font-family: 'Segoe UI', 'Leelawadee UI', 'Noto Sans Thai', system-ui, sans-serif; font-size: 24px; font-weight: 600; letter-spacing: 0.08em; color: #f0f9ff;
+        text-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
       }
-      #agy-boot-overlay .agy-hud-subtitle { font-size: 10.5px; letter-spacing: 0.38em; color: #8c8c94; margin-bottom: 30px; }
+      #agy-boot-overlay .agy-hud-subtitle { font-size: 10.5px; letter-spacing: 0.34em; color: #7dd3fc; margin-bottom: 18px; text-shadow: 0 0 8px rgba(56,189,248,0.45); }
       #agy-boot-overlay .agy-hud-btn {
-        position: relative; overflow: hidden; cursor: pointer; background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255,255,255,0.34); color: #e4e4e7; padding: 9px 26px;
-        font-family: inherit; font-size: 11px; letter-spacing: 0.2em; transition: border-color 0.2s ease, color 0.2s ease;
+        position: relative; overflow: hidden; cursor: pointer; background: rgba(14, 116, 204, 0.16);
+        border: 1px solid rgba(125, 211, 252, 0.68); color: #f0f9ff; padding: 9px 26px;
+        font-family: inherit; font-size: 11px; letter-spacing: 0.2em; transition: border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+        box-shadow: 0 0 14px rgba(56, 189, 248, 0.24), inset 0 0 12px rgba(37, 99, 235, 0.22);
       }
       #agy-boot-overlay .agy-hud-btn::before {
-        content: ''; position: absolute; inset: 0; background: #ffffff; transform: scaleX(0); transform-origin: left center;
+        content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #38bdf8, #bae6fd, #38bdf8); transform: scaleX(0); transform-origin: left center;
         transition: transform 0.28s cubic-bezier(0.22,1,0.36,1); z-index: 0;
       }
       #agy-boot-overlay .agy-hud-btn span { position: relative; z-index: 1; }
       #agy-boot-overlay .agy-hud-btn:hover::before,
       #agy-boot-overlay .agy-hud-btn.triggered::before { transform: scaleX(1); }
       #agy-boot-overlay .agy-hud-btn:hover,
-      #agy-boot-overlay .agy-hud-btn.triggered { color: #000000; border-color: #ffffff; }
-      #agy-boot-overlay .agy-hud-hint { margin-top: 12px; font-size: 9.5px; color: #52525b; letter-spacing: 0.14em; }
+      #agy-boot-overlay .agy-hud-btn.triggered { color: #020817; border-color: #e0f2fe; box-shadow: 0 0 22px rgba(56, 189, 248, 0.78); }
+      #agy-boot-overlay .agy-hud-hint { margin-top: 12px; font-size: 9.5px; color: #93c5fd; opacity: 0.78; letter-spacing: 0.12em; }
 
-      #agy-boot-overlay .agy-id-table { width: 290px; padding: 12px 0; margin-bottom: 22px; display: flex; flex-direction: column; gap: 7px; font-size: 10.5px; }
-      #agy-boot-overlay .agy-id-row { display: flex; justify-content: space-between; align-items: center; }
-      #agy-boot-overlay .agy-id-row span:first-child { color: #52525b; letter-spacing: 0.14em; }
-      #agy-boot-overlay .agy-id-row span:last-child { color: #f4f4f5; font-weight: 600; letter-spacing: 0.16em; }
+      #agy-boot-overlay .agy-sys-box {
+        position: relative;
+        width: min(460px, 92vw);
+        margin-bottom: 10px;
+        padding: 4px 6px;
+        border-left: 2px solid rgba(56, 189, 248, 0.72);
+        border-right: 2px solid rgba(56, 189, 248, 0.72);
+        box-shadow: inset 10px 0 18px -12px rgba(56, 189, 248, 0.55), inset -10px 0 18px -12px rgba(56, 189, 248, 0.55);
+      }
+      #agy-boot-overlay .agy-sys-box::before,
+      #agy-boot-overlay .agy-sys-box::after {
+        content: '';
+        position: absolute;
+        left: -16px;
+        right: -16px;
+        height: 4px;
+        background: linear-gradient(90deg, rgba(56,189,248,0.18), #38bdf8 12%, #e0f2fe 50%, #38bdf8 88%, rgba(56,189,248,0.18));
+        border-radius: 2px;
+        box-shadow: 0 0 10px #38bdf8, 0 0 24px rgba(37, 99, 235, 0.9), 0 0 4px #ffffff;
+        pointer-events: none;
+      }
+      #agy-boot-overlay .agy-sys-box::before { top: -2px; }
+      #agy-boot-overlay .agy-sys-box::after { bottom: -2px; }
+
+      #agy-boot-overlay .agy-sys-panel,
+      #agy-boot-overlay .agy-id-table {
+        width: 100%;
+        padding: 16px 20px 18px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 8px;
+        font-size: 11px;
+        background: radial-gradient(circle at 50% 18%, rgba(14, 116, 204, 0.24) 0%, rgba(2, 8, 22, 0.88) 76%),
+                    repeating-linear-gradient(135deg, rgba(56, 189, 248, 0.04) 0 1px, transparent 1px 18px),
+                    rgba(3, 10, 26, 0.88);
+        border: 1px solid rgba(186, 230, 253, 0.62);
+        box-shadow: inset 0 0 26px rgba(37, 99, 235, 0.28), 0 0 22px rgba(56, 189, 248, 0.22);
+      }
+      #agy-boot-overlay .agy-sys-head {
+        width: 100%;
+        display: flex;
+        align-items: stretch;
+        gap: 8px;
+        margin-bottom: 8px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid rgba(125, 211, 252, 0.22);
+      }
+      #agy-boot-overlay .agy-sys-excl {
+        width: 32px;
+        height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(186, 230, 253, 0.62);
+        background: rgba(14, 116, 204, 0.14);
+        box-shadow: inset 0 0 10px rgba(56, 189, 248, 0.22), 0 0 8px rgba(56, 189, 248, 0.25);
+        flex-shrink: 0;
+      }
+      #agy-boot-overlay .agy-sys-excl span {
+        width: 19px;
+        height: 19px;
+        border-radius: 50%;
+        border: 1.5px solid #e0f2fe;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 700;
+        color: #f0f9ff;
+        text-shadow: 0 0 8px #38bdf8;
+        box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+      }
+      #agy-boot-overlay .agy-sys-notif {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(186, 230, 253, 0.62);
+        background: rgba(14, 116, 204, 0.12);
+        color: #f0f9ff;
+        font-size: 12.5px;
+        font-weight: 700;
+        letter-spacing: 0.30em;
+        text-shadow: 0 0 10px rgba(56, 189, 248, 0.9), 0 0 2px #ffffff;
+        box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.20), 0 0 10px rgba(56, 189, 248, 0.22);
+      }
+      #agy-boot-overlay .agy-id-rows { width: 100%; display: flex; flex-direction: column; gap: 9px; margin-bottom: 12px; }
+      #agy-boot-overlay .agy-id-row {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-bottom: 5px;
+        border-bottom: 1px solid rgba(56, 189, 248, 0.14);
+      }
+      #agy-boot-overlay .agy-id-row:last-child { padding-bottom: 0; border-bottom: none; }
+      #agy-boot-overlay .agy-id-row span:first-child { color: #93c5fd; letter-spacing: 0.12em; text-shadow: 0 0 6px rgba(56, 189, 248, 0.35); }
+      #agy-boot-overlay .agy-id-row span:last-child { color: #f0f9ff; font-weight: 600; letter-spacing: 0.14em; text-shadow: 0 0 8px rgba(56, 189, 248, 0.62); }
 
       #agy-boot-overlay .agy-icon-morph-box { position: relative; width: 112px; height: 112px; margin: 8px 0 14px; display: flex; align-items: center; justify-content: center; }
       #agy-boot-overlay .agy-icon-outline-svg { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.45s ease; }
@@ -252,35 +386,37 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       }
       #agy-boot-overlay .agy-icon-color-fill.filled { clip-path: inset(13% 0 0 0); opacity: 1; filter: drop-shadow(0 0 14px rgba(59,130,246,0.28)); }
 
-      #agy-boot-overlay .agy-dot-grid-small { font-size: 10px; letter-spacing: 0.48em; color: #52525b; line-height: 1.8; }
+      #agy-boot-overlay .agy-dot-grid-small { font-size: 10px; letter-spacing: 0.48em; color: #7dd3fc; opacity: 0.75; line-height: 1.8; }
       #agy-boot-overlay .agy-hex-column {
         position: absolute; right: 36px; top: 50%; transform: translateY(-50%); font-size: 9.5px; line-height: 1.85;
-        color: rgba(255,255,255,0.24); letter-spacing: 0.16em; text-align: right; pointer-events: none; opacity: 0; transition: opacity 0.3s ease;
+        color: rgba(125, 211, 252, 0.38); letter-spacing: 0.16em; text-align: right; pointer-events: none; opacity: 0; transition: opacity 0.3s ease;
       }
       #agy-boot-overlay .agy-hex-column.visible { opacity: 1; }
 
-      #agy-boot-overlay .agy-verify-ring-stage { position: relative; width: 390px; height: 390px; display: flex; align-items: center; justify-content: center; }
-      #agy-boot-overlay .agy-arc-svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: agySpinCW 4.2s linear infinite; }
-      #agy-boot-overlay .agy-arc-svg-inner { position: absolute; inset: 28px; width: calc(100% - 56px); height: calc(100% - 56px); animation: agySpinCCW 5.5s linear infinite; }
-      #agy-boot-overlay .agy-orbit-dots { position: absolute; inset: 42px; border-radius: 50%; animation: agySpinCW 3.4s linear infinite; }
-      #agy-boot-overlay .agy-orbit-dot { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #60a5fa; }
-      #agy-boot-overlay .agy-orbit-dot.w { background: #ffffff; width: 3px; height: 3px; }
+      #agy-boot-overlay .agy-verify-ring-stage { position: relative; width: 310px; height: 310px; display: flex; align-items: center; justify-content: center; margin: 4px 0; }
+      #agy-boot-overlay .agy-arc-svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: agySpinCW 4.2s linear infinite; filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.75)); }
+      #agy-boot-overlay .agy-arc-svg-inner { position: absolute; inset: 24px; width: calc(100% - 48px); height: calc(100% - 48px); animation: agySpinCCW 5.5s linear infinite; }
+      #agy-boot-overlay .agy-orbit-dots { position: absolute; inset: 36px; border-radius: 50%; animation: agySpinCW 3.4s linear infinite; }
+      #agy-boot-overlay .agy-orbit-dot { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 8px #38bdf8; }
+      #agy-boot-overlay .agy-orbit-dot.w { background: #e0f2fe; width: 3.5px; height: 3.5px; }
       @keyframes agySpinCW { to { transform: rotate(360deg); } }
       @keyframes agySpinCCW { to { transform: rotate(-360deg); } }
 
-      #agy-boot-overlay .agy-welcome-eyebrow { font-size: 16px; font-weight: 700; letter-spacing: 0.26em; color: #f4f4f5; margin-bottom: 10px; }
+      #agy-boot-overlay .agy-welcome-eyebrow { font-size: 14px; font-weight: 700; letter-spacing: 0.28em; color: #bae6fd; margin-bottom: 10px; text-shadow: 0 0 8px rgba(56,189,248,0.6); }
       #agy-boot-overlay .agy-welcome-solid-box {
-        background: #ffffff; color: #050505; padding: 4px 18px; font-family: 'Segoe UI', system-ui, sans-serif;
-        font-size: 17px; font-weight: 800; letter-spacing: 0.16em; margin-bottom: 22px; box-shadow: 0 0 28px rgba(255,255,255,0.22);
+        background: rgba(14, 116, 204, 0.24); color: #f0f9ff; border: 1px solid rgba(186, 230, 253, 0.75);
+        padding: 5px 20px; font-family: 'Segoe UI', system-ui, sans-serif;
+        font-size: 17px; font-weight: 800; letter-spacing: 0.18em; margin-bottom: 16px;
+        text-shadow: 0 0 12px rgba(56, 189, 248, 0.9); box-shadow: 0 0 24px rgba(56, 189, 248, 0.36), inset 0 0 12px rgba(56, 189, 248, 0.22);
       }
-      #agy-boot-overlay .agy-welcome-flare-wrap { position: relative; width: 260px; height: 58px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
-      #agy-boot-overlay .agy-welcome-flare-wrap img { width: 46px; height: 46px; object-fit: contain; position: relative; z-index: 2; }
+      #agy-boot-overlay .agy-welcome-flare-wrap { position: relative; width: 240px; height: 54px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+      #agy-boot-overlay .agy-welcome-flare-wrap img { width: 46px; height: 46px; object-fit: contain; position: relative; z-index: 2; filter: drop-shadow(0 0 14px rgba(56,189,248,0.55)); }
 
       #agy-boot-overlay .agy-bottom-progress-track {
         position: absolute; left: 50%; transform: translateX(-50%); width: 33.33vw; max-width: 440px;
-        bottom: 4px; height: 2px; background: rgba(255,255,255,0.12);
+        bottom: 4px; height: 2px; background: rgba(56, 189, 248, 0.18);
       }
-      #agy-boot-overlay .agy-bottom-progress-bar { width: 0%; height: 100%; background: #ffffff; transition: width 0.55s cubic-bezier(0.22,1,0.36,1); }
+      #agy-boot-overlay .agy-bottom-progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #38bdf8, #e0f2fe); box-shadow: 0 0 10px #38bdf8; transition: width 0.55s cubic-bezier(0.22,1,0.36,1); }
       #agy-boot-overlay .agy-eq-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; margin-right: 10px; }
       #agy-boot-overlay .agy-eq-bars span { width: 2px; background: #60a5fa; animation: agyEqPulse 0.9s ease-in-out infinite alternate; }
       #agy-boot-overlay .agy-eq-bars span:nth-child(2) { animation-delay: 0.2s; }
@@ -298,6 +434,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     overlay.setAttribute('aria-label', 'Boot Sequence');
     overlay.innerHTML = `
       <div class="agy-boot-starfield"></div>
+      ${isBootVideo ? `<video class="agy-boot-bg-video" id="agy-boot-bg-video" autoplay muted loop playsinline preload="auto" src="${safeEsc(resolvedBootBgUrl)}"></video>` : ''}
       <div class="agy-boot-vignette"></div>
       <div class="agy-splash-sheen" id="agy-splash-sheen"></div>
       <div class="agy-hud-scanline" id="agy-hud-scanline"></div>
@@ -323,83 +460,124 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         </div>
 
         <div class="agy-boot-stage" id="agy-stage-1">
-          <div style="margin-bottom:6px"><span class="agy-hud-title" data-stagger="26">ขอสิทธิ์การเข้าถึง</span></div>
-          <div class="agy-hud-subtitle" data-stagger="14">ACCESS PERMISSION REQUIRED</div>
-          <button class="agy-hud-btn" id="agy-btn-grant" type="button">
-            <span>อนุญาต &nbsp; GRANT ACCESS</span>
-          </button>
-          <div class="agy-hud-hint">กด Enter / Space หรือคลิกปุ่มเพื่อดำเนินการต่อ • Press Enter / Space to continue</div>
+          <div class="agy-sys-box">
+            <div class="agy-sys-panel">
+              <div class="agy-sys-head">
+                <div class="agy-sys-excl"><span>!</span></div>
+                <div class="agy-sys-notif">AUTHORIZATION</div>
+              </div>
+              <div style="margin-bottom:2px"><span class="agy-hud-title" data-stagger="26">ขอสิทธิ์การเข้าถึง</span></div>
+              <div class="agy-hud-subtitle" data-stagger="14">ACCESS PERMISSION REQUIRED</div>
+              <button class="agy-hud-btn" id="agy-btn-grant" type="button">
+                <span>อนุญาต &nbsp; GRANT ACCESS</span>
+              </button>
+              <div class="agy-hud-hint">กด Enter / Space หรือคลิกปุ่มเพื่อดำเนินการต่อ • Press Enter / Space to continue</div>
+            </div>
+          </div>
         </div>
 
         <div class="agy-boot-stage" id="agy-stage-2">
-          <div style="margin-bottom:6px"><span class="agy-hud-title" data-stagger="26">ยืนยันตัวตน</span></div>
-          <div class="agy-hud-subtitle" data-stagger="14">IDENTITY VERIFICATION</div>
-          <div class="agy-id-table">
-            <div class="agy-id-row"><span>ผู้ใช้งาน / OPERATOR</span><span>${safeEsc(opName)}</span></div>
-            <div class="agy-id-row"><span>รหัสประจำตัว / UID</span><span>${safeEsc(opUid)}</span></div>
-            <div class="agy-id-row"><span>ระดับสิทธิ์ / LEVEL</span><span>∞</span></div>
+          <div class="agy-sys-box">
+            <div class="agy-id-table">
+              <div class="agy-sys-head">
+                <div class="agy-sys-excl"><span>!</span></div>
+                <div class="agy-sys-notif">NOTIFICATION</div>
+              </div>
+              <div style="margin-bottom:2px"><span class="agy-hud-title" data-stagger="26">ยืนยันตัวตน</span></div>
+              <div class="agy-hud-subtitle" data-stagger="14" style="margin-bottom:10px">IDENTITY VERIFICATION</div>
+              <div class="agy-id-rows">
+                <div class="agy-id-row"><span>ผู้เล่น / Player</span><span>${safeEsc(playerName)}</span></div>
+                <div class="agy-id-row"><span>รหัสประจำตัว / UID</span><span>${safeEsc(playerUid)}</span></div>
+                <div class="agy-id-row"><span>ชื่อฉายา / RANK</span><span>${safeEsc(playerTitle)}</span></div>
+                <div class="agy-id-row"><span>ระดับสิทธิ์ / LEVEL</span><span>∞</span></div>
+              </div>
+              <button class="agy-hud-btn" id="agy-btn-confirm" type="button">
+                <span>ยืนยันตัวตน &nbsp; CONFIRM IDENTITY</span>
+              </button>
+              <div class="agy-hud-hint">กด Enter / Space หรือคลิกปุ่มเพื่อยืนยัน • Press Enter / Space to confirm</div>
+            </div>
           </div>
-          <button class="agy-hud-btn" id="agy-btn-confirm" type="button">
-            <span>ยืนยันตัวตน &nbsp; CONFIRM IDENTITY</span>
-          </button>
-          <div class="agy-hud-hint">กด Enter / Space หรือคลิกปุ่มเพื่อยืนยัน • Press Enter / Space to confirm</div>
         </div>
 
         <div class="agy-boot-stage" id="agy-stage-morph">
-          <div style="margin-bottom:6px"><span class="agy-hud-title" id="agy-morph-title" data-stagger="16">กำลังรับคำขอเข้าถึง</span></div>
-          <div class="agy-hud-subtitle" id="agy-morph-sub" data-stagger="10" style="margin-bottom:10px">ACCESS REQUEST RECEIVED</div>
-          <div class="agy-icon-morph-box">
-            <svg class="agy-icon-outline-svg" id="agy-icon-outline-svg" viewBox="0 0 256 256">
-              <defs>
-                <linearGradient id="agyBootStrokeGrad" x1="10%" y1="90%" x2="88%" y2="12%">
-                  <stop offset="0%" stop-color="#3b82f6" />
-                  <stop offset="38%" stop-color="#22c55e" />
-                  <stop offset="68%" stop-color="#f59e0b" />
-                  <stop offset="86%" stop-color="#ef4444" />
-                  <stop offset="100%" stop-color="#3b82f6" />
-                </linearGradient>
-              </defs>
-              <path
-                id="agy-boot-outline-path"
-                class="agy-icon-outline-path"
-                d="M 116.50,42.00 Q 111.00,44.00 105.00,49.50 Q 99.00,55.00 94.00,64.00 Q 89.00,73.00 74.50,119.50 Q 60.00,166.00 53.50,178.00 Q 47.00,190.00 40.00,198.00 Q 33.00,206.00 32.50,209.00 Q 32.00,212.00 34.00,213.50 Q 36.00,215.00 39.00,215.00 Q 42.00,215.00 49.00,211.00 Q 56.00,207.00 64.50,198.00 Q 73.00,189.00 82.50,173.00 Q 92.00,157.00 98.00,149.50 Q 104.00,142.00 110.00,138.50 Q 116.00,135.00 125.50,134.50 Q 135.00,134.00 141.50,137.00 Q 148.00,140.00 152.50,144.50 Q 157.00,149.00 169.00,168.50 Q 181.00,188.00 187.50,195.50 Q 194.00,203.00 200.50,208.00 Q 207.00,213.00 210.00,214.00 Q 213.00,215.00 216.50,214.50 Q 220.00,214.00 221.00,213.00 Q 222.00,212.00 221.50,208.50 Q 221.00,205.00 212.00,194.00 Q 203.00,183.00 197.00,170.00 Q 191.00,157.00 182.50,127.00 Q 174.00,97.00 166.50,78.50 Q 159.00,60.00 153.50,53.50 Q 148.00,47.00 144.00,44.50 Q 140.00,42.00 131.00,41.00 Q 122.00,40.00 116.50,42.00 Z"
-              />
-            </svg>
-            <img id="agy-boot-color-fill" class="agy-icon-color-fill" src="${iconColorUrl}" alt="Antigravity" />
+          <div class="agy-sys-box">
+            <div class="agy-sys-panel">
+              <div class="agy-sys-head">
+                <div class="agy-sys-excl"><span>!</span></div>
+                <div class="agy-sys-notif">SYSTEM SYNC</div>
+              </div>
+              <div style="margin-bottom:2px"><span class="agy-hud-title" id="agy-morph-title" data-stagger="16">กำลังรับคำขอเข้าถึง</span></div>
+              <div class="agy-hud-subtitle" id="agy-morph-sub" data-stagger="10" style="margin-bottom:8px">ACCESS REQUEST RECEIVED</div>
+              <div class="agy-icon-morph-box">
+                <svg class="agy-icon-outline-svg" id="agy-icon-outline-svg" viewBox="0 0 256 256">
+                  <defs>
+                    <linearGradient id="agyBootStrokeGrad" x1="10%" y1="90%" x2="88%" y2="12%">
+                      <stop offset="0%" stop-color="#3b82f6" />
+                      <stop offset="38%" stop-color="#22c55e" />
+                      <stop offset="68%" stop-color="#f59e0b" />
+                      <stop offset="86%" stop-color="#ef4444" />
+                      <stop offset="100%" stop-color="#3b82f6" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    id="agy-boot-outline-path"
+                    class="agy-icon-outline-path"
+                    d="M 116.50,42.00 Q 111.00,44.00 105.00,49.50 Q 99.00,55.00 94.00,64.00 Q 89.00,73.00 74.50,119.50 Q 60.00,166.00 53.50,178.00 Q 47.00,190.00 40.00,198.00 Q 33.00,206.00 32.50,209.00 Q 32.00,212.00 34.00,213.50 Q 36.00,215.00 39.00,215.00 Q 42.00,215.00 49.00,211.00 Q 56.00,207.00 64.50,198.00 Q 73.00,189.00 82.50,173.00 Q 92.00,157.00 98.00,149.50 Q 104.00,142.00 110.00,138.50 Q 116.00,135.00 125.50,134.50 Q 135.00,134.00 141.50,137.00 Q 148.00,140.00 152.50,144.50 Q 157.00,149.00 169.00,168.50 Q 181.00,188.00 187.50,195.50 Q 194.00,203.00 200.50,208.00 Q 207.00,213.00 210.00,214.00 Q 213.00,215.00 216.50,214.50 Q 220.00,214.00 221.00,213.00 Q 222.00,212.00 221.50,208.50 Q 221.00,205.00 212.00,194.00 Q 203.00,183.00 197.00,170.00 Q 191.00,157.00 182.50,127.00 Q 174.00,97.00 166.50,78.50 Q 159.00,60.00 153.50,53.50 Q 148.00,47.00 144.00,44.50 Q 140.00,42.00 131.00,41.00 Q 122.00,40.00 116.50,42.00 Z"
+                  />
+                </svg>
+                <img id="agy-boot-color-fill" class="agy-icon-color-fill" src="${iconColorUrl}" alt="Antigravity" />
+              </div>
+              <div class="agy-dot-grid-small">ANTIGRAVITY<br />· · · · · · · · · ·</div>
+            </div>
           </div>
-          <div class="agy-dot-grid-small">ANTIGRAVITY<br />· · · · · · · · · ·</div>
         </div>
 
         <div class="agy-boot-stage" id="agy-stage-5">
-          <div class="agy-verify-ring-stage">
-            <svg class="agy-arc-svg" viewBox="0 0 320 320">
-              <circle cx="160" cy="160" r="146" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-dasharray="430 140 160 220" stroke-linecap="round" />
-              <circle cx="160" cy="14" r="4.5" fill="#ffffff" />
-            </svg>
-            <svg class="agy-arc-svg-inner" viewBox="0 0 264 264">
-              <circle cx="132" cy="132" r="122" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1" stroke-dasharray="6 10" />
-            </svg>
-            <div class="agy-orbit-dots">
-              <div class="agy-orbit-dot" style="top:12%;left:32%"></div>
-              <div class="agy-orbit-dot w" style="top:28%;right:14%"></div>
-              <div class="agy-orbit-dot" style="bottom:18%;left:22%"></div>
-              <div class="agy-orbit-dot w" style="bottom:24%;right:28%"></div>
-            </div>
-            <div>
-              <div class="agy-hud-title" data-stagger="24" style="font-size:17px;letter-spacing:0.06em;margin-bottom:6px">เสร็จสิ้น · ยืนยันตัวตนแล้ว</div>
-              <div class="agy-hud-subtitle" data-stagger="14" style="margin-bottom:0;font-size:9px;letter-spacing:0.24em">READ COMPLETE · VERIFIED</div>
+          <div class="agy-sys-box">
+            <div class="agy-sys-panel">
+              <div class="agy-sys-head">
+                <div class="agy-sys-excl"><span>!</span></div>
+                <div class="agy-sys-notif">SYSTEM VERIFIED</div>
+              </div>
+              <div class="agy-verify-ring-stage">
+                <svg class="agy-arc-svg" viewBox="0 0 320 320">
+                  <circle cx="160" cy="160" r="146" fill="none" stroke="#7dd3fc" stroke-width="3.2" stroke-dasharray="430 140 160 220" stroke-linecap="round" />
+                  <circle cx="160" cy="14" r="4.5" fill="#e0f2fe" />
+                </svg>
+                <svg class="agy-arc-svg-inner" viewBox="0 0 264 264">
+                  <circle cx="132" cy="132" r="122" fill="none" stroke="rgba(56,189,248,0.34)" stroke-width="1" stroke-dasharray="6 10" />
+                </svg>
+                <div class="agy-orbit-dots">
+                  <div class="agy-orbit-dot" style="top:12%;left:32%"></div>
+                  <div class="agy-orbit-dot w" style="top:28%;right:14%"></div>
+                  <div class="agy-orbit-dot" style="bottom:18%;left:22%"></div>
+                  <div class="agy-orbit-dot w" style="bottom:24%;right:28%"></div>
+                </div>
+                <div>
+                  <div class="agy-hud-title" data-stagger="24" style="font-size:17px;letter-spacing:0.06em;margin-bottom:6px">เสร็จสิ้น · ยืนยันตัวตนแล้ว</div>
+                  <div class="agy-hud-subtitle" data-stagger="14" style="margin-bottom:0;font-size:9px;letter-spacing:0.24em">READ COMPLETE · VERIFIED</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
         <div class="agy-boot-stage" id="agy-stage-6">
-          <div class="agy-welcome-eyebrow" data-stagger="28">WELCOME TO</div>
-          <div class="agy-welcome-solid-box agy-welcome-reveal" style="animation-delay:240ms">ANTIGRAVITY</div>
-          <div class="agy-welcome-flare-wrap agy-welcome-reveal" style="animation-delay:360ms">
-            <img src="${iconColorUrl}" alt="Antigravity" />
+          <div class="agy-sys-box">
+            <div class="agy-sys-panel">
+              <div class="agy-sys-head">
+                <div class="agy-sys-excl"><span>!</span></div>
+                <div class="agy-sys-notif">SYSTEM READY</div>
+              </div>
+              <div class="agy-welcome-eyebrow" data-stagger="28">WELCOME TO</div>
+              <div class="agy-welcome-solid-box agy-welcome-reveal" style="animation-delay:240ms">ANTIGRAVITY</div>
+              <div class="agy-welcome-flare-wrap agy-welcome-reveal" style="animation-delay:360ms">
+                <img src="${iconColorUrl}" alt="Antigravity" />
+              </div>
+              <div class="agy-dot-grid-small agy-welcome-reveal" style="margin-bottom:8px;animation-delay:460ms">A N T I G R A V I T Y</div>
+              <div class="agy-hud-hint agy-welcome-reveal" style="color:#bae6fd;letter-spacing:0.14em;animation-delay:540ms">ยินดีต้อนรับ ${safeEsc(playerName)} • SESSION READY</div>
+            </div>
           </div>
-          <div class="agy-dot-grid-small agy-welcome-reveal" style="margin-bottom:8px;animation-delay:460ms">A N T I G R A V I T Y</div>
-          <div class="agy-hud-hint agy-welcome-reveal" style="color:#a1a1aa;letter-spacing:0.14em;animation-delay:540ms">ยินดีต้อนรับ ${safeEsc(opName)} • SESSION READY</div>
         </div>
       </div>
 
@@ -411,13 +589,21 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
           <span id="agy-boot-step-label">[ 01 / 06 ] AUTHORIZATION</span>
         </div>
         <span id="agy-boot-status-bottom">AWAITING OPERATOR CONSENT</span>
-        <span>ID CONFIRMED : ${safeEsc(opUid)}</span>
+        <span>ID CONFIRMED : ${safeEsc(playerUid)}</span>
         <div class="agy-bottom-progress-track">
           <div class="agy-bottom-progress-bar" id="agy-bottom-progress"></div>
         </div>
       </footer>
     `;
     document.body.appendChild(overlay);
+
+    const bootBgVideo = document.getElementById('agy-boot-bg-video');
+    if (bootBgVideo) {
+      bootBgVideo.onerror = () => {
+        try { bootBgVideo.remove(); } catch (e) {}
+      };
+      bootBgVideo.play().catch(() => {});
+    }
 
     const splashSheen = document.getElementById('agy-splash-sheen');
     const hudScanline = document.getElementById('agy-hud-scanline');
@@ -1005,8 +1191,17 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       const src = voiceUrls[slotNum];
       if (!src || bootVoiceVolNorm <= 0) return;
       try {
-        const audio = new Audio(src);
+        const audio = new Audio();
+        if (!/^(?:data|blob|file):/i.test(src)) audio.crossOrigin = 'anonymous';
+        audio.src = src;
         audio.volume = bootVoiceVolNorm;
+        const disconnectFx = typeof applyVoiceToneFilter === 'function'
+          ? applyVoiceToneFilter(audio, voicePitchPct, voiceTone)
+          : null;
+        if (disconnectFx) {
+          audio.addEventListener('ended', disconnectFx, { once: true });
+          audio.addEventListener('error', disconnectFx, { once: true });
+        }
         window.__AGY_BOOT_AUDIO__ = audio;
         audio.play().catch(() => {});
       } catch (e) {}
@@ -1094,15 +1289,26 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       const meta = [
         ['[ 00 / 06 ] INITIALIZING', 'LOADING KERNEL...', 10],
         ['[ 01 / 06 ] AUTHORIZATION', 'AWAITING OPERATOR CONSENT', 24],
-        ['[ 02 / 06 ] IDENTITY CHECK', `UID ${opUid} / LEVEL ∞ READY`, 42],
+        ['[ 02 / 06 ] IDENTITY CHECK', `UID ${playerUid} / LEVEL ∞ READY`, 42],
         ['[ 03 / 06 ] ACCESS VECTOR', 'SYNCHRONIZING NEURAL CORE', 58],
         ['[ 04 / 06 ] PERMISSION STREAM', 'STREAMING CLEARANCE KEYS', 74],
         ['[ 05 / 06 ] VERIFY', 'PERMISSION AUTHORIZED', 90],
-        ['[ 06 / 06 ] WELCOME', `${opName} SESSION ACTIVE`, 100]
+        ['[ 06 / 06 ] WELCOME', `${playerName} SESSION ACTIVE`, 100]
       ];
       stepLabel.textContent = meta[idx][0];
       statusBottom.textContent = meta[idx][1];
       bottomProgress.style.width = `${meta[idx][2]}%`;
+    }
+
+    function stopBootBgVideo() {
+      const bv = document.getElementById('agy-boot-bg-video');
+      if (bv) {
+        try {
+          bv.pause();
+          bv.removeAttribute('src');
+          bv.load();
+        } catch (e) {}
+      }
     }
 
     function finishBoot(instant = false) {
@@ -1112,6 +1318,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       if (instant) {
         stopBootAudio();
         stopBootSfx(true);
+        stopBootBgVideo();
         playSkipZip();
         overlay.classList.add('done', 'instant');
         scheduleRevealWhenReady(false);
@@ -1129,6 +1336,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
           window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {
             overlay.style.display = 'none';
             stopBootSfx(true);
+            stopBootBgVideo();
           }, 950));
         }, 340)
       );
@@ -1169,11 +1377,12 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
           playTone(1320, 1760, 0.35, 0.02, 'sine', 0);
         }, 520));
 
-        const tStage5 = Math.max(1250, Math.min(8500, voiceDurs[2] > 0 ? Math.round(voiceDurs[2] * 1000) - 1450 : 2350));
-        const v3Hold = Math.max(2100, Math.min(11000, voiceDurs[3] > 0 ? Math.round(voiceDurs[3] * 1000) + 150 : 5300));
+        const adjDur = (n) => (voiceDurs[n] > 0 ? Math.round((voiceDurs[n] / voiceRate) * 1000) : 0);
+        const tStage5 = Math.max(1250, Math.min(9500, adjDur(2) > 0 ? adjDur(2) - 1450 : 2350));
+        const v3Hold = Math.max(2100, Math.min(12500, adjDur(3) > 0 ? adjDur(3) + 150 : 5300));
         const tStage5Fade = tStage5 + Math.max(1500, v3Hold - 550);
         const tStage6 = tStage5 + v3Hold;
-        const v4Hold = Math.max(2100, Math.min(9500, voiceDurs[4] > 0 ? Math.round(voiceDurs[4] * 1000) + 250 : 2650));
+        const v4Hold = Math.max(2100, Math.min(10500, adjDur(4) > 0 ? adjDur(4) + 250 : 2650));
         const tFinish = tStage6 + v4Hold;
 
         window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {

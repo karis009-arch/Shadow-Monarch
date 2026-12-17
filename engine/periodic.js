@@ -307,6 +307,9 @@ window.__AGY_LAZY_PERIODIC__ = function(ctx) {
     host.style.cssText = 'position:fixed;inset:0;z-index:2147482500;pointer-events:auto;';
     const shadow = host.attachShadow({ mode: 'open' });
 
+    const sysBubbleKey = ctx.SYSTEM_BUBBLE_KEY || 'System Window';
+    const isSys = getState().bubbleName === sysBubbleKey;
+
     const releasedCount = catalog.bySymbol.size;
     let activeSym = null;
     catalog.bySymbol.forEach((grp, sym) => {
@@ -337,10 +340,15 @@ window.__AGY_LAZY_PERIODIC__ = function(ctx) {
           overflow: hidden;
           display: flex;
           flex-direction: column;
-          background: radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08), transparent 55%), rgba(12, 14, 20, 0.97);
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          border-radius: 18px;
-          box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+          background: ${isSys
+            ? 'radial-gradient(circle at 50% 10%, rgba(14,116,204,0.22) 0%, rgba(3,10,26,0.95) 72%), repeating-linear-gradient(135deg, rgba(56,189,248,0.03) 0 1px, transparent 1px 18px), rgba(2,8,20,0.97)'
+            : 'radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08), transparent 55%), rgba(12, 14, 20, 0.97)'};
+          border: 1px solid ${isSys ? 'rgba(186, 230, 253, 0.58)' : 'rgba(255, 255, 255, 0.14)'};
+          ${isSys ? 'border-top: 3px solid #7dd3fc; border-bottom: 3px solid #7dd3fc;' : ''}
+          border-radius: ${isSys ? '4px' : '18px'};
+          box-shadow: ${isSys
+            ? '0 28px 80px rgba(0,0,0,0.9), 0 0 28px rgba(56,189,248,0.34), inset 0 0 28px rgba(37,99,235,0.22)'
+            : '0 28px 80px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.05) inset'};
           transform: scale(0.97) translateY(8px);
           transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
         }
@@ -352,8 +360,8 @@ window.__AGY_LAZY_PERIODIC__ = function(ctx) {
           justify-content: space-between;
           gap: 12px;
           padding: 12px 18px;
-          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-          background: rgba(18, 20, 28, 0.9);
+          border-bottom: 1px solid ${isSys ? 'rgba(125, 211, 252, 0.28)' : 'rgba(255, 255, 255, 0.08)'};
+          background: ${isSys ? 'rgba(6, 20, 48, 0.90)' : 'rgba(18, 20, 28, 0.9)'};
         }
         .pt-brand {
           display: flex;
@@ -361,7 +369,8 @@ window.__AGY_LAZY_PERIODIC__ = function(ctx) {
           gap: 10px;
           font-size: 14px;
           font-weight: 600;
-          color: #f8fafc;
+          color: ${isSys ? '#f0f9ff' : '#f8fafc'};
+          ${isSys ? 'text-shadow: 0 0 10px rgba(56, 189, 248, 0.72);' : ''}
         }
         .pt-sparkle {
           width: 18px;
@@ -503,9 +512,9 @@ window.__AGY_LAZY_PERIODIC__ = function(ctx) {
 
         .pt-cell {
           position: relative;
-          border-radius: 7px;
-          border: 1px solid rgba(255, 255, 255, 0.07);
-          background: rgba(255, 255, 255, 0.025);
+          border-radius: ${isSys ? '3px' : '7px'};
+          border: 1px solid ${isSys ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255, 255, 255, 0.07)'};
+          background: ${isSys ? 'rgba(14, 116, 204, 0.06)' : 'rgba(255, 255, 255, 0.025)'};
           color: #52525b;
           cursor: pointer;
           display: flex;
@@ -565,11 +574,12 @@ window.__AGY_LAZY_PERIODIC__ = function(ctx) {
           z-index: 20;
           min-width: 245px;
           max-width: 310px;
-          background: rgba(16, 18, 26, 0.98);
-          border: 1px solid rgba(255, 255, 255, 0.18);
-          border-radius: 14px;
+          background: ${isSys ? 'rgba(3, 12, 30, 0.97)' : 'rgba(16, 18, 26, 0.98)'};
+          border: 1px solid ${isSys ? 'rgba(186, 230, 253, 0.58)' : 'rgba(255, 255, 255, 0.18)'};
+          ${isSys ? 'border-top: 2px solid #7dd3fc; border-bottom: 2px solid #7dd3fc;' : ''}
+          border-radius: ${isSys ? '4px' : '14px'};
           padding: 13px 14px;
-          box-shadow: 0 18px 48px rgba(0, 0, 0, 0.85);
+          box-shadow: ${isSys ? '0 18px 48px rgba(0, 0, 0, 0.92), 0 0 22px rgba(56, 189, 248, 0.30)' : '0 18px 48px rgba(0, 0, 0, 0.85)'};
           display: none;
           flex-direction: column;
           gap: 11px;

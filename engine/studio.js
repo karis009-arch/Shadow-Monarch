@@ -1,8 +1,11 @@
 window.__AGY_LAZY_STUDIO__ = function(ctx) {
   const {
     THEMES,
+    BOOT_ASSETS,
     THEME_KEYS,
     DEFAULT_THEME_KEY,
+    SYSTEM_BUBBLE_KEY,
+    SYSTEM_BUBBLE_THEME,
     STORAGE_THEME,
     STORAGE_BUBBLE,
     STORAGE_INPUT,
@@ -29,10 +32,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     STORAGE_BOOT_SFX_REVERB,
     STORAGE_BOOT_VOICE_VOL,
     STORAGE_BOOT_VOICE_MODE,
+    STORAGE_BOOT_VOICE_TONE,
+    STORAGE_BOOT_VOICE_PITCH,
     STORAGE_BOOT_VOICES,
     STORAGE_BOOT_SFX_FILES,
     STORAGE_BOOT_OPERATOR,
     STORAGE_BOOT_UID,
+    STORAGE_BOOT_PLAYER,
+    STORAGE_BOOT_PLAYER_UID,
+    STORAGE_BOOT_PLAYER_TITLE,
+    STORAGE_BOOT_BG,
     STORAGE_PERIODIC_PICKER,
     STORAGE_BGM_ENABLED,
     STORAGE_BGM_VOL,
@@ -146,9 +155,44 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     renderThemePanels(body);
   }
 
+  function applyStudioSystemShell(bubbleName) {
+    const dialog = document.getElementById('agy-custom-theme-modal-dialog');
+    const header = document.getElementById('agy-custom-theme-modal-header');
+    const badge = document.getElementById('agy-custom-theme-badge');
+    const isSys = bubbleName === (SYSTEM_BUBBLE_KEY || 'System Window');
+    if (dialog) {
+      if (isSys) {
+        dialog.style.background = 'radial-gradient(circle at 50% 8%, rgba(14,116,204,0.22) 0%, rgba(3,10,26,0.96) 72%), repeating-linear-gradient(135deg, rgba(56,189,248,0.03) 0 1px, transparent 1px 18px), rgba(2,8,20,0.98)';
+        dialog.style.border = '1px solid rgba(186,230,253,0.62)';
+        dialog.style.borderTop = '3px solid #7dd3fc';
+        dialog.style.borderBottom = '3px solid #7dd3fc';
+        dialog.style.borderRadius = '4px';
+        dialog.style.boxShadow = '0 24px 64px rgba(0,0,0,0.92), 0 0 28px rgba(56,189,248,0.34), inset 0 0 28px rgba(37,99,235,0.22)';
+      } else {
+        dialog.style.background = 'rgba(16, 12, 11, 0.97)';
+        dialog.style.border = '1.2px solid rgba(212, 148, 106, 0.35)';
+        dialog.style.borderRadius = '18px';
+        dialog.style.boxShadow = '0 24px 64px rgba(0, 0, 0, 0.9), 0 0 32px rgba(224, 142, 85, 0.25)';
+      }
+    }
+    if (header) {
+      header.style.background = isSys ? 'rgba(6, 20, 48, 0.90)' : 'rgba(22, 16, 14, 0.85)';
+      header.style.borderBottom = isSys ? '1px solid rgba(125,211,252,0.28)' : '1px solid rgba(255, 255, 255, 0.08)';
+    }
+    if (badge) {
+      badge.style.background = isSys ? 'rgba(14,116,204,0.24)' : 'rgba(224, 142, 85, 0.2)';
+      badge.style.color = isSys ? '#bae6fd' : '#e08e55';
+      badge.style.borderColor = isSys ? 'rgba(125,211,252,0.48)' : 'rgba(224, 142, 85, 0.3)';
+    }
+  }
+
   function renderThemePanels(container) {
     const st = getState();
-    const mainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY];
+    const rawMainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY];
+    const sysKey = SYSTEM_BUBBLE_KEY || 'System Window';
+    const isSysActive = st.bubbleName === sysKey;
+    const mainTheme = isSysActive ? { ...rawMainTheme, primary: '#38bdf8', secondary: '#60a5fa', borderColor: 'rgba(125, 211, 252, 0.45)', cardBg: 'rgba(4, 16, 38, 0.78)', cardSelectedBg: 'rgba(14, 116, 204, 0.34)' } : rawMainTheme;
+    applyStudioSystemShell(st.bubbleName);
     const effUserAv = st.userAvatar === 'none' ? '' : (st.userAvatar || mainTheme.userAvatar || '');
     const effAgentAv = st.agentAvatar === 'none' ? '' : (st.agentAvatar || mainTheme.agentAvatar || '');
 
@@ -258,8 +302,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <button id="agy-boot-sfx-clear-all" type="button" style="padding: 4px 8px; border-radius: 7px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #a1a1aa; font-size: 11px; cursor: pointer;">รีเซ็ต SFX</button>
               </div>
               <div style="display: flex; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.07); flex-wrap: wrap;">
-                <input id="agy-boot-op-name" type="text" value="${escapeHtml(st.bootOperatorName || 'OPERATOR')}" placeholder="ชื่อ Operator" style="flex: 1; min-width: 100px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 6px; padding: 4px 8px; font-size: 11.5px;" />
-                <input id="agy-boot-op-uid" type="text" value="${escapeHtml(st.bootOperatorUid || 'AGY-0001')}" placeholder="รหัส UID" style="width: 105px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 6px; padding: 4px 8px; font-size: 11.5px;" />
+                <input id="agy-boot-op-name" type="text" value="${escapeHtml(st.bootPlayerName || 'Player')}" placeholder="ชื่อ Player" style="flex: 1; min-width: 100px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 6px; padding: 4px 8px; font-size: 11.5px;" />
+                <input id="agy-boot-op-uid" type="text" value="${escapeHtml(st.bootPlayerUid || 'AGY-0001')}" placeholder="รหัส UID" style="width: 105px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 6px; padding: 4px 8px; font-size: 11.5px;" />
+                <input id="agy-boot-player-title" type="text" value="${escapeHtml(st.bootPlayerTitle || 'Shadow Monarch')}" placeholder="ชื่อฉายา (RANK)" style="flex: 1; min-width: 115px; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 6px; padding: 4px 8px; font-size: 11.5px;" />
                 <button id="agy-boot-op-save" type="button" style="padding: 4px 10px; border-radius: 6px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11px; border: none; cursor: pointer;">บันทึกชื่อ</button>
                 <span id="agy-boot-op-msg" style="font-size: 11px; color: #93c5fd;"></span>
               </div>
@@ -272,8 +317,17 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                 <span style="font-size: 11px; color: #a1a1aa;">ชุดเริ่มต้น:</span>
                 <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.32);">
-                  <button type="button" class="agy-vmode-btn" data-mode="scifi" style="padding: 3px 9px; font-size: 11px; border: none; cursor: pointer; background: ${st.bootVoiceMode !== 'raw' ? 'rgba(255,255,255,0.2)' : 'transparent'}; color: ${st.bootVoiceMode !== 'raw' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.bootVoiceMode !== 'raw' ? '600' : '400'};">Akari Sci-Fi</button>
+                  <button type="button" class="agy-vmode-btn" data-mode="scifi" style="padding: 3px 9px; font-size: 11px; border: none; cursor: pointer; background: ${st.bootVoiceMode !== 'raw' && st.bootVoiceMode !== 'male' ? 'rgba(255,255,255,0.2)' : 'transparent'}; color: ${st.bootVoiceMode !== 'raw' && st.bootVoiceMode !== 'male' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.bootVoiceMode !== 'raw' && st.bootVoiceMode !== 'male' ? '600' : '400'};">Akari Sci-Fi</button>
                   <button type="button" class="agy-vmode-btn" data-mode="raw" style="padding: 3px 9px; font-size: 11px; border: none; border-left: 1px solid ${mainTheme.borderColor}; cursor: pointer; background: ${st.bootVoiceMode === 'raw' ? 'rgba(255,255,255,0.2)' : 'transparent'}; color: ${st.bootVoiceMode === 'raw' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.bootVoiceMode === 'raw' ? '600' : '400'};">Akari ปกติ</button>
+                  <button type="button" class="agy-vmode-btn" data-mode="male" style="padding: 3px 9px; font-size: 11px; border: none; border-left: 1px solid ${mainTheme.borderColor}; cursor: pointer; background: ${st.bootVoiceMode === 'male' ? 'rgba(56,189,248,0.28)' : 'transparent'}; color: ${st.bootVoiceMode === 'male' ? '#e0f2fe' : '#a1a1aa'}; font-weight: ${st.bootVoiceMode === 'male' ? '600' : '400'};">System ชาย (EN)</button>
+                </div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <span style="font-size: 11px; color: #a1a1aa;">โทนเสียง:</span>
+                <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.32);">
+                  <button type="button" class="agy-vtone-btn" data-tone="normal" style="padding: 3px 8px; font-size: 11px; border: none; cursor: pointer; background: ${st.bootVoiceTone === 'normal' ? 'rgba(255,255,255,0.2)' : 'transparent'}; color: ${st.bootVoiceTone === 'normal' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.bootVoiceTone === 'normal' ? '600' : '400'};">ปกติ</button>
+                  <button type="button" class="agy-vtone-btn" data-tone="male" style="padding: 3px 8px; font-size: 11px; border: none; border-left: 1px solid ${mainTheme.borderColor}; cursor: pointer; background: ${st.bootVoiceTone === 'male' ? 'rgba(56,189,248,0.25)' : 'transparent'}; color: ${st.bootVoiceTone === 'male' ? '#e0f2fe' : '#a1a1aa'}; font-weight: ${st.bootVoiceTone === 'male' ? '600' : '400'};">ผู้ชายทุ้ม</button>
+                  <button type="button" class="agy-vtone-btn" data-tone="system_male" style="padding: 3px 8px; font-size: 11px; border: none; border-left: 1px solid ${mainTheme.borderColor}; cursor: pointer; background: ${st.bootVoiceTone === 'system_male' ? 'rgba(56,189,248,0.28)' : 'transparent'}; color: ${st.bootVoiceTone === 'system_male' ? '#e0f2fe' : '#a1a1aa'}; font-weight: ${st.bootVoiceTone === 'system_male' ? '600' : '400'};">System AI ทุ้ม</button>
                 </div>
               </div>
               <div style="display: flex; align-items: center; gap: 8px;">
@@ -281,8 +335,34 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <input id="agy-boot-voice-vol" type="range" min="0" max="100" value="${st.bootVoiceVol}" style="flex: 1; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
                 <span id="agy-boot-voice-vol-val" style="min-width: 34px; text-align: right; font-size: 11.5px; color: #d4d4d8;">${st.bootVoiceVol}%</span>
               </div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 11.5px; color: #a1a1aa; min-width: 92px;">Pitch โทนเสียง</span>
+                <input id="agy-boot-voice-pitch" type="range" min="65" max="125" value="${st.bootVoicePitch}" style="flex: 1; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
+                <span id="agy-boot-voice-pitch-val" style="min-width: 34px; text-align: right; font-size: 11.5px; color: #d4d4d8;">${st.bootVoicePitch}%</span>
+              </div>
               <div id="agy-boot-voice-slots" style="display: flex; flex-direction: column; gap: 6px;"></div>
               <div style="font-size: 11px; color: #71717a;">อัปโหลดไฟล์ .mp3/.wav/.ogg/.m4a แทนทีละจังหวะได้ทันที ระบบปรับเวลาอนิเมชันตามความยาวเสียงอัตโนมัติ</div>
+            </div>
+            <div style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.09); border-radius: 10px; padding: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
+                  <div id="agy-boot-bg-thumb" style="width: 64px; height: 38px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.16); background-size: cover; background-position: center; flex-shrink: 0; background-color: #050507; overflow: hidden; position: relative;"></div>
+                  <div style="min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+                    <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">พื้นหลัง Boot Intro Animation (รูป / วิดีโอ MP4)</span>
+                    <span id="agy-boot-bg-label" style="font-size: 11px; color: #a1a1aa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">ค่าเริ่มต้น: Starfield HUD (starfield-boot-bg.jpg)</span>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                  <label style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.09); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
+                    อัปโหลดรูป / MP4
+                    <input id="agy-boot-bg-upload" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" style="display: none;" />
+                  </label>
+                  <button id="agy-boot-bg-pick-toggle" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">เลือกสื่อ ▾</button>
+                  <button id="agy-boot-bg-reset" type="button" style="padding: 4px 9px; border-radius: 7px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.28); color: #fca5a5; font-size: 11.5px; cursor: pointer; display: none;">รีเซ็ต</button>
+                </div>
+              </div>
+              <div id="agy-boot-bg-picker" style="display: none; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07); max-height: 220px; overflow-y: auto;"></div>
+              <div style="font-size: 11px; color: #71717a;">รองรับทั้งรูปภาพ (.png/.jpg/.webp/.gif) และวิดีโอ (.mp4/.webm/.mov) หรือเลือกจากพรีเซ็ตและคลังสื่อ แยกอิสระจากวอลเปเปอร์ห้องแชต</div>
             </div>
           </div>
           <div id="agy-custom-vg-box" style="display: none; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);">
@@ -409,21 +489,29 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
         <div style="margin-bottom: 28px;">
           <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">User Chat Bubble</div>
-          <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">Mix and match bubble frame & ornament independently from the active wallpaper.</div>
+          <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">Mix and match bubble frame & ornament independently from the active wallpaper (includes Solo Leveling System Window for User &amp; AI cards).</div>
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
-            ${THEME_KEYS.map(name => {
-              const th = THEMES[name];
+            ${[...THEME_KEYS, SYSTEM_BUBBLE_KEY || 'System Window'].map(name => {
+              const isSys = name === (SYSTEM_BUBBLE_KEY || 'System Window');
+              const th = isSys ? (SYSTEM_BUBBLE_THEME || mainTheme) : THEMES[name];
               const isSelected = name === st.bubbleName;
               const stickerTop = th.isOrnament ? Math.round((th.stickerTop || 0) * 0.85) : Math.round((th.stickerTop || 0) * 0.74);
               const stickerW = Math.round((th.stickerW || 0) * 0.78);
               const stickerH = th.isOrnament ? Math.round((th.stickerH || 0) * 0.8) : Math.round((th.stickerH || 0) * 0.78);
+              const outerStyle = isSys
+                ? 'position: relative; width: 192px; height: 48px; padding: 1.5px; border-radius: 3px; background: ' + th.frameBg + '; border-top: 2px solid #7dd3fc; border-bottom: 2px solid #7dd3fc; box-shadow: 0 -2px 10px rgba(56,189,248,0.45), 0 2px 12px rgba(37,99,235,0.6), 0 0 18px rgba(56,189,248,0.25);'
+                : `position: relative; width: 192px; height: 46px; padding: 1.2px; border-radius: ${th.isScroll ? '6px' : '12px'}; background: ${th.frameBg}; box-shadow: 0 4px 14px rgba(0,0,0,0.45), 0 0 10px ${th.glow};`;
+              const innerStyle = isSys
+                ? `position: relative; width: 100%; height: 100%; background: ${th.bg}; border: ${th.innerBorder}; border-radius: 2px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; box-shadow: inset 0 0 14px rgba(37,99,235,0.25);`
+                : `position: relative; width: 100%; height: 100%; background: ${th.bg}; border: ${th.innerBorder || '1px solid ' + th.borderColor}; border-radius: ${th.isScroll ? '4px' : '11px'}; display: flex; align-items: center; padding: 0 16px;`;
               return `
                 <div class="agy-bubble-card" data-name="${name}" style="position: relative; border-radius: 12px; border: ${isSelected ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)'}; background: ${isSelected ? 'rgba(42, 34, 30, 0.68)' : 'rgba(14, 12, 12, 0.78)'}; padding: 24px 18px 14px 18px; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; min-height: 112px; transition: border-color 0.15s ease, background-color 0.15s ease;">
                   <div style="display: flex; justify-content: center; align-items: center; width: 100%; margin-top: 6px; margin-bottom: 10px;">
-                    <div style="position: relative; width: 192px; height: 46px; padding: 1.2px; border-radius: ${th.isScroll ? '6px' : '12px'}; background: ${th.frameBg}; box-shadow: 0 4px 14px rgba(0,0,0,0.45), 0 0 10px ${th.glow};">
-                      <div style="position: relative; width: 100%; height: 100%; background: ${th.bg}; border: ${th.innerBorder || '1px solid ' + th.borderColor}; border-radius: ${th.isScroll ? '4px' : '11px'}; display: flex; align-items: center; padding: 0 16px;">
+                    <div style="${outerStyle}">
+                      <div style="${innerStyle}">
                         ${th.sticker ? `<div style="position: absolute; top: ${stickerTop}px; right: 8px; width: ${stickerW}px; height: ${stickerH}px; background-image: url('${th.sticker}'); background-size: contain; background-position: ${th.isOrnament ? 'center' : 'bottom center'}; background-repeat: no-repeat; pointer-events: none;"></div>` : ''}
-                        <span style="font-size: 13.5px; font-weight: 500; color: ${th.textColor};">Hello ✨</span>
+                        <span style="font-size: 13.5px; font-weight: 500; color: ${th.textColor}; ${isSys ? 'text-shadow: 0 0 8px rgba(56,189,248,0.65);' : ''}">Hello ✨</span>
+                        ${isSys ? '<span style="font-size: 9px; font-weight: 700; letter-spacing: 0.16em; color: #bae6fd; border: 1px solid rgba(186,230,253,0.48); padding: 1px 5px; text-shadow: 0 0 6px #38bdf8;">SYSTEM</span>' : ''}
                       </div>
                     </div>
                   </div>
@@ -443,18 +531,22 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
             ${Object.entries(INPUT_STYLES).map(([key, item]) => {
               const isSelected = key === st.inputStyle;
-              const activeBubbleTh = THEMES[st.bubbleName] || mainTheme;
+              const activeBubbleTh = st.bubbleName === (SYSTEM_BUBBLE_KEY || 'System Window') ? (SYSTEM_BUBBLE_THEME || mainTheme) : (THEMES[st.bubbleName] || mainTheme);
+              const isSysComposer = Boolean(activeBubbleTh && activeBubbleTh.isSystem && key !== 'double_gold');
               const previewStickerStyle = activeBubbleTh.isOrnament
                 ? 'top: -12px; right: 10px; width: 72px; height: 22px; background-position: center;'
                 : 'top: -22px; right: 10px; width: 32px; height: 28px; background-position: bottom center;';
               const previewInnerBg = key === 'glass'
                 ? (activeBubbleTh.inputGlassBg || 'rgba(20, 15, 13, 0.45)')
                 : (activeBubbleTh.inputCardBg || 'rgba(26, 18, 15, 0.92)');
+              const previewOuterStyle = isSysComposer
+                ? `position: relative; margin-top: 8px; padding: 1.5px; border-radius: 3px; background: ${activeBubbleTh.frameBg}; border-top: 2px solid #7dd3fc; border-bottom: 2px solid #7dd3fc; box-shadow: 0 0 12px rgba(56,189,248,0.38);`
+                : `position: relative; margin-top: 8px; padding: 1.5px; border-radius: 10px; background: ${key === 'double_gold' ? 'linear-gradient(135deg, #f59e0b, #fbbf24)' : activeBubbleTh.frameBg};`;
               return `
                 <div class="agy-input-card" data-style="${key}" style="border-radius: 12px; border: ${isSelected ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)'}; background: ${isSelected ? 'rgba(42, 34, 30, 0.68)' : 'rgba(14, 12, 12, 0.78)'}; padding: 16px 18px; cursor: pointer; display: flex; flex-direction: column; gap: 12px; transition: border-color 0.15s ease, background-color 0.15s ease;">
-                  <div class="agy-input-preview-outer" style="position: relative; margin-top: 8px; padding: 1.5px; border-radius: 10px; background: ${key === 'double_gold' ? 'linear-gradient(135deg, #f59e0b, #fbbf24)' : activeBubbleTh.frameBg};">
+                  <div class="agy-input-preview-outer" style="${previewOuterStyle}">
                     <div class="agy-input-preview-sticker" style="position: absolute; ${previewStickerStyle} background-image: url('${activeBubbleTh.sticker || ''}'); background-size: contain; background-repeat: no-repeat; display: ${key !== 'minimal' && activeBubbleTh.sticker ? 'block' : 'none'}; pointer-events: none;"></div>
-                    <div class="agy-input-preview-inner" style="background: ${previewInnerBg}; border-radius: 9px; padding: 8px 12px; font-size: 12px; color: #a1a1aa; display: flex; justify-content: space-between; align-items: center;">
+                    <div class="agy-input-preview-inner" style="background: ${previewInnerBg}; border-radius: ${isSysComposer ? '2px' : '9px'}; padding: 8px 12px; font-size: 12px; color: ${isSysComposer ? '#bae6fd' : '#a1a1aa'}; display: flex; justify-content: space-between; align-items: center;">
                       <span>Ask anything, @ to mention...</span>
                       <span class="agy-input-preview-turbo" style="color: ${activeBubbleTh.primary}; font-size: 11px;">Send →</span>
                     </div>
@@ -477,17 +569,27 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     `;
 
     function updateInputPreviews(bName) {
-      const activeTh = THEMES[bName] || THEMES[DEFAULT_THEME_KEY];
+      const isSys = bName === (SYSTEM_BUBBLE_KEY || 'System Window');
+      const activeTh = isSys
+        ? (SYSTEM_BUBBLE_THEME || THEMES[DEFAULT_THEME_KEY])
+        : (THEMES[bName] || THEMES[DEFAULT_THEME_KEY]);
       container.querySelectorAll('.agy-input-card').forEach(card => {
         const key = card.dataset.style;
+        const isSysComp = isSys && key !== 'double_gold';
         const outer = card.querySelector('.agy-input-preview-outer');
         if (outer) {
           outer.style.background = key === 'double_gold'
             ? 'linear-gradient(135deg, #f59e0b, #fbbf24)'
             : activeTh.frameBg;
+          outer.style.borderRadius = isSysComp ? '3px' : '10px';
+          outer.style.borderTop = isSysComp ? '2px solid #7dd3fc' : 'none';
+          outer.style.borderBottom = isSysComp ? '2px solid #7dd3fc' : 'none';
+          outer.style.boxShadow = isSysComp ? '0 0 12px rgba(56,189,248,0.38)' : 'none';
         }
         const inner = card.querySelector('.agy-input-preview-inner');
         if (inner) {
+          inner.style.borderRadius = isSysComp ? '2px' : '9px';
+          inner.style.color = isSysComp ? '#bae6fd' : '#a1a1aa';
           inner.style.background = key === 'glass'
             ? (activeTh.inputGlassBg || 'rgba(20, 15, 13, 0.45)')
             : (activeTh.inputCardBg || 'rgba(26, 18, 15, 0.92)');
@@ -908,7 +1010,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting', 'bootSfxEnabled', 'bootSfxVol', 'bootSfxStyle', 'bootSfxGrit', 'bootSfxReverb', 'bootVoiceVol', 'bootVoiceMode', 'bootVoices', 'bootSfxFiles', 'bootOperatorName', 'bootOperatorUid', 'periodicPicker', 'bgmEnabled', 'bgmVol', 'bgmTrack', 'bgmList', 'bgmLoop'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting', 'bootSfxEnabled', 'bootSfxVol', 'bootSfxStyle', 'bootSfxGrit', 'bootSfxReverb', 'bootVoiceVol', 'bootVoiceMode', 'bootVoiceTone', 'bootVoicePitch', 'bootVoices', 'bootSfxFiles', 'bootPlayerName', 'bootPlayerUid', 'bootPlayerTitle', 'bootOperatorName', 'bootOperatorUid', 'bootBg', 'periodicPicker', 'bgmEnabled', 'bgmVol', 'bgmTrack', 'bgmList', 'bgmLoop'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -948,10 +1050,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       localStorage.removeItem(STORAGE_BOOT_SFX_REVERB);
       localStorage.removeItem(STORAGE_BOOT_VOICE_VOL);
       localStorage.removeItem(STORAGE_BOOT_VOICE_MODE);
+      localStorage.removeItem(STORAGE_BOOT_VOICE_TONE);
+      localStorage.removeItem(STORAGE_BOOT_VOICE_PITCH);
       localStorage.removeItem(STORAGE_BOOT_VOICES);
       localStorage.removeItem(STORAGE_BOOT_SFX_FILES);
       localStorage.removeItem(STORAGE_BOOT_OPERATOR);
       localStorage.removeItem(STORAGE_BOOT_UID);
+      localStorage.removeItem(STORAGE_BOOT_PLAYER);
+      localStorage.removeItem(STORAGE_BOOT_PLAYER_UID);
+      localStorage.removeItem(STORAGE_BOOT_PLAYER_TITLE);
+      localStorage.removeItem(STORAGE_BOOT_BG);
       localStorage.removeItem(STORAGE_PERIODIC_PICKER);
       localStorage.removeItem(STORAGE_BGM_ENABLED);
       localStorage.removeItem(STORAGE_BGM_VOL);
@@ -987,10 +1095,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         bootSfxReverb: 65,
         bootVoiceVol: 92,
         bootVoiceMode: 'scifi',
+        bootVoiceTone: 'normal',
+        bootVoicePitch: 100,
         bootVoices: { v1: null, v2: null, v3: null, v4: null },
         bootSfxFiles: { os: null, transition: null, scan: null, impact: null },
-        bootOperatorName: 'OPERATOR',
+        bootPlayerName: 'Player',
+        bootPlayerUid: 'AGY-0001',
+        bootPlayerTitle: 'Shadow Monarch',
+        bootOperatorName: 'Player',
         bootOperatorUid: 'AGY-0001',
+        bootBg: null,
         periodicPicker: true,
         bgmEnabled: false,
         bgmVol: 35,
@@ -1024,7 +1138,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       if (avRadVal) avRadVal.textContent = '50%';
       if (wpToggle) wpToggle.checked = true;
 
+      if (bootOpNameEl) bootOpNameEl.value = 'Player';
+      if (bootOpUidEl) bootOpUidEl.value = 'AGY-0001';
+      if (bootPlayerTitleEl) bootPlayerTitleEl.value = 'Shadow Monarch';
+      applyStudioSystemShell(DEFAULT_THEME_KEY);
       renderPresetsSection();
+      renderBootBgCard();
       container.querySelectorAll('.agy-bubble-card').forEach(b => {
         const isSel = b.dataset.name === DEFAULT_THEME_KEY;
         b.style.border = isSel ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)';
@@ -1152,6 +1271,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const bootSfxReverbVal = container.querySelector('#agy-boot-sfx-reverb-val');
     const bootVoiceVolEl = container.querySelector('#agy-boot-voice-vol');
     const bootVoiceVolVal = container.querySelector('#agy-boot-voice-vol-val');
+    const bootVoicePitchEl = container.querySelector('#agy-boot-voice-pitch');
+    const bootVoicePitchVal = container.querySelector('#agy-boot-voice-pitch-val');
     const bootVoiceSlotsEl = container.querySelector('#agy-boot-voice-slots');
     const bootSfxSlotsEl = container.querySelector('#agy-boot-sfx-slots');
     const bootSfxClearAllBtn = container.querySelector('#agy-boot-sfx-clear-all');
@@ -1160,10 +1281,18 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const sfxTestLaserBtn = container.querySelector('#agy-sfx-test-laser');
     const bootOpNameEl = container.querySelector('#agy-boot-op-name');
     const bootOpUidEl = container.querySelector('#agy-boot-op-uid');
+    const bootPlayerTitleEl = container.querySelector('#agy-boot-player-title');
     const bootOpSaveBtn = container.querySelector('#agy-boot-op-save');
     const bootOpMsgEl = container.querySelector('#agy-boot-op-msg');
+    const bootBgThumbEl = container.querySelector('#agy-boot-bg-thumb');
+    const bootBgLabelEl = container.querySelector('#agy-boot-bg-label');
+    const bootBgUploadEl = container.querySelector('#agy-boot-bg-upload');
+    const bootBgPickToggleEl = container.querySelector('#agy-boot-bg-pick-toggle');
+    const bootBgResetBtn = container.querySelector('#agy-boot-bg-reset');
+    const bootBgPickerEl = container.querySelector('#agy-boot-bg-picker');
 
     function getDefaultBootVoiceAsset(mode, slotNum) {
+      if (mode === 'male') return { url: `assets/voice/system_male_voice${slotNum}.wav`, label: `System ชาย (EN) #${slotNum}` };
       if (mode === 'raw') return { url: `assets/voice/akari_raw/akari_voice${slotNum}.mp3`, label: `Akari ปกติ #${slotNum}` };
       if (mode === 'tawa') return { url: `assets/voice/tawa_voice${slotNum}.mp3`, label: `Tawa เดิม #${slotNum}` };
       return { url: `assets/voice/akari_scifi_voice${slotNum}.mp3`, label: `Akari Sci-Fi #${slotNum}` };
@@ -1282,8 +1411,17 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     function syncBootVoiceModeBtns(activeMode) {
       container.querySelectorAll('.agy-vmode-btn').forEach((btn) => {
         const isSel = btn.dataset.mode === activeMode;
-        btn.style.background = isSel ? 'rgba(255,255,255,0.2)' : 'transparent';
-        btn.style.color = isSel ? '#ffffff' : '#a1a1aa';
+        btn.style.background = isSel ? (activeMode === 'male' ? 'rgba(56,189,248,0.28)' : 'rgba(255,255,255,0.2)') : 'transparent';
+        btn.style.color = isSel ? (activeMode === 'male' ? '#e0f2fe' : '#ffffff') : '#a1a1aa';
+        btn.style.fontWeight = isSel ? '600' : '400';
+      });
+    }
+
+    function syncBootVoiceToneBtns(activeTone) {
+      container.querySelectorAll('.agy-vtone-btn').forEach((btn) => {
+        const isSel = btn.dataset.tone === activeTone;
+        btn.style.background = isSel ? (activeTone === 'normal' ? 'rgba(255,255,255,0.2)' : 'rgba(56,189,248,0.28)') : 'transparent';
+        btn.style.color = isSel ? (activeTone === 'normal' ? '#ffffff' : '#e0f2fe') : '#a1a1aa';
         btn.style.fontWeight = isSel ? '600' : '400';
       });
     }
@@ -1324,7 +1462,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       bootVoiceSlotsEl.querySelectorAll('.agy-bv-play-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           const url = btn.dataset.url || '';
-          if (url) playOneShotTaskAudio(url, getState().bootVoiceVol);
+          const cur = getState();
+          if (url) playOneShotTaskAudio(url, cur.bootVoiceVol, { pitch: cur.bootVoicePitch, tone: cur.bootVoiceTone });
         });
       });
 
@@ -1424,11 +1563,28 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         renderBootVoiceSlots();
       });
     });
+    container.querySelectorAll('.agy-vtone-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tone = btn.dataset.tone || 'normal';
+        const defaultPitch = tone === 'system_male' ? 88 : (tone === 'male' ? 84 : 100);
+        applyTheme({ bootVoiceTone: tone, bootVoicePitch: defaultPitch });
+        syncBootVoiceToneBtns(tone);
+        if (bootVoicePitchEl) bootVoicePitchEl.value = defaultPitch;
+        if (bootVoicePitchVal) bootVoicePitchVal.textContent = defaultPitch + '%';
+      });
+    });
     if (bootVoiceVolEl) {
       bootVoiceVolEl.addEventListener('input', (e) => {
         const v = parseInt(e.target.value, 10);
         if (bootVoiceVolVal) bootVoiceVolVal.textContent = v + '%';
         applyTheme({ bootVoiceVol: v }, { debounceSave: true });
+      });
+    }
+    if (bootVoicePitchEl) {
+      bootVoicePitchEl.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (bootVoicePitchVal) bootVoicePitchVal.textContent = v + '%';
+        applyTheme({ bootVoicePitch: v }, { debounceSave: true });
       });
     }
     if (bootVoicesClearAllBtn) {
@@ -1440,9 +1596,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     }
     if (bootOpSaveBtn && bootOpNameEl && bootOpUidEl) {
       bootOpSaveBtn.addEventListener('click', () => {
-        const opName = (bootOpNameEl.value || '').trim() || 'OPERATOR';
-        const opUid = (bootOpUidEl.value || '').trim() || 'AGY-0001';
-        applyTheme({ bootOperatorName: opName, bootOperatorUid: opUid });
+        const playerName = (bootOpNameEl.value || '').trim() || 'Player';
+        const playerUid = (bootOpUidEl.value || '').trim() || 'AGY-0001';
+        const playerTitle = bootPlayerTitleEl ? ((bootPlayerTitleEl.value || '').trim() || 'Shadow Monarch') : 'Shadow Monarch';
+        applyTheme({ bootPlayerName: playerName, bootPlayerUid: playerUid, bootPlayerTitle: playerTitle });
         if (bootOpMsgEl) {
           bootOpMsgEl.textContent = 'บันทึกแล้ว ✓';
           setTimeout(() => { if (bootOpMsgEl) bootOpMsgEl.textContent = ''; }, 1800);
@@ -1539,6 +1696,219 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
     renderBootSfxSlots();
     renderBootVoiceSlots();
+
+    function isBootBgVideoItem(url, kind) {
+      if (kind === 'video') return true;
+      const u = String(url || '').trim();
+      return /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u) || /^data:video\//i.test(u);
+    }
+
+    function renderBootBgCard() {
+      const cur = getState();
+      const defaultBootBg = (BOOT_ASSETS && BOOT_ASSETS.starfieldBg) || 'assets/starfield-boot-bg.jpg';
+      const rawCustom = cur.bootBg;
+      const customUrl = typeof rawCustom === 'string'
+        ? rawCustom.trim()
+        : (rawCustom && rawCustom.url ? String(rawCustom.url).trim() : '');
+      const customKind = rawCustom && typeof rawCustom === 'object' ? rawCustom.kind : '';
+      const isCustomVideo = Boolean(customUrl && isBootBgVideoItem(customUrl, customKind));
+      const customName = (rawCustom && typeof rawCustom === 'object' && rawCustom.name)
+        ? String(rawCustom.name)
+        : (customUrl ? deriveMediaName(customUrl, isCustomVideo ? 'Custom Boot Video' : 'Custom Boot Background') : '');
+      const activeUrl = customUrl || defaultBootBg;
+      const resolvedActive = resolveMediaUrl(activeUrl);
+
+      if (bootBgThumbEl) {
+        if (isCustomVideo) {
+          bootBgThumbEl.style.backgroundImage = 'none';
+          bootBgThumbEl.innerHTML = `<video src="${escapeHtml(resolvedActive)}#t=0.5" muted loop playsinline autoplay preload="metadata" style="width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none;"></video>`;
+        } else {
+          bootBgThumbEl.innerHTML = '';
+          bootBgThumbEl.style.backgroundImage = `url('${sanitizeCssUrl(resolvedActive)}')`;
+        }
+      }
+      if (bootBgLabelEl) {
+        bootBgLabelEl.textContent = customUrl
+          ? `★ ${isCustomVideo ? '[MP4] ' : ''}${customName}`
+          : 'ค่าเริ่มต้น: Starfield HUD (starfield-boot-bg.jpg)';
+        bootBgLabelEl.style.color = customUrl ? '#fde68a' : '#a1a1aa';
+        bootBgLabelEl.title = customUrl ? customName : 'assets/starfield-boot-bg.jpg';
+      }
+      if (bootBgResetBtn) {
+        bootBgResetBtn.style.display = customUrl ? '' : 'none';
+      }
+
+      if (!bootBgPickerEl || bootBgPickerEl.style.display === 'none') return;
+
+      const options = [
+        { url: '', name: 'Starfield เริ่มต้น', previewUrl: defaultBootBg, kind: 'image', tag: 'DEFAULT' }
+      ];
+      const seenKeys = new Set([canonicalMediaKey(defaultBootBg)]);
+
+      THEME_KEYS.forEach((name) => {
+        const th = THEMES[name] || {};
+        if (th.wallpaperVideo) {
+          const kv = canonicalMediaKey(th.wallpaperVideo);
+          if (kv && !seenKeys.has(kv)) {
+            seenKeys.add(kv);
+            options.push({
+              url: th.wallpaperVideo,
+              name: `${name} (Video)`,
+              previewUrl: th.wallpaperVideo,
+              posterUrl: th.wallpaper || '',
+              kind: 'video',
+              tag: 'VIDEO'
+            });
+          }
+        }
+        if (th.wallpaper) {
+          const k = canonicalMediaKey(th.wallpaper);
+          if (k && !seenKeys.has(k)) {
+            seenKeys.add(k);
+            options.push({ url: th.wallpaper, name, previewUrl: th.wallpaper, kind: 'image', tag: 'PRESET' });
+          }
+        }
+      });
+
+      getMediaLibrary('video').forEach((item) => {
+        const k = canonicalMediaKey(item.url);
+        if (!k || seenKeys.has(k)) return;
+        seenKeys.add(k);
+        options.push({
+          url: item.url,
+          name: item.name || deriveMediaName(item.url, 'Saved Video'),
+          previewUrl: item.url,
+          kind: 'video',
+          tag: 'VIDEO'
+        });
+      });
+
+      getMediaLibrary('image').forEach((item) => {
+        const k = canonicalMediaKey(item.url);
+        if (!k || seenKeys.has(k)) return;
+        seenKeys.add(k);
+        options.push({
+          url: item.url,
+          name: item.name || deriveMediaName(item.url, 'Saved Image'),
+          previewUrl: item.url,
+          kind: 'image',
+          tag: 'SAVED'
+        });
+      });
+
+      bootBgPickerEl.innerHTML = options.map((opt) => {
+        const isSelected = !opt.url
+          ? !customUrl
+          : isSameMediaUrl(customUrl, opt.url);
+        const resolved = resolveMediaUrl(opt.previewUrl);
+        const isVidOpt = opt.kind === 'video';
+        const posterAttr = opt.posterUrl ? ` poster="${escapeHtml(resolveMediaUrl(opt.posterUrl))}"` : '';
+        const previewMediaHtml = isVidOpt
+          ? `
+            <video class="agy-boot-bg-vid-thumb" src="${escapeHtml(resolved)}#t=0.5"${posterAttr} muted loop playsinline preload="metadata" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none;"></video>
+            <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.08), rgba(10,12,18,0.82)); pointer-events: none;"></div>
+          `
+          : '';
+        const bgStyle = isVidOpt
+          ? 'background: rgba(18, 20, 28, 0.9);'
+          : `background-image: linear-gradient(180deg, rgba(0,0,0,0.08), rgba(10,12,18,0.82)), url('${sanitizeCssUrl(resolved)}'); background-size: cover; background-position: center;`;
+        return `
+          <div class="agy-boot-bg-option" data-url="${escapeHtml(opt.url)}" data-name="${escapeHtml(opt.name)}" data-kind="${escapeHtml(opt.kind)}" style="border-radius: 8px; border: ${isSelected ? '1.5px solid #f4f4f5' : '1px solid rgba(255,255,255,0.12)'}; background: rgba(14,12,12,0.82); overflow: hidden; cursor: pointer; display: flex; flex-direction: column;">
+            <div style="height: 48px; width: 100%; position: relative; ${bgStyle} display: flex; align-items: flex-start; justify-content: space-between; padding: 4px 6px;">
+              ${previewMediaHtml}
+              <span style="position: relative; z-index: 2; font-size: 9px; font-weight: 600; padding: 1px 5px; border-radius: 9999px; background: rgba(15,23,42,0.78); border: 1px solid ${isVidOpt ? 'rgba(56,189,248,0.35)' : 'rgba(255,255,255,0.16)'}; color: ${isVidOpt ? '#bae6fd' : '#e4e4e7'};">${opt.tag}</span>
+              ${isSelected ? `<span style="position: relative; z-index: 2; display: inline-flex; transform: scale(0.8);">${CHECK_SVG}</span>` : ''}
+            </div>
+            <div style="padding: 5px 7px; font-size: 10.5px; color: ${isSelected ? '#ffffff' : '#d4d4d8'}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(opt.name)}">${escapeHtml(opt.name)}</div>
+          </div>
+        `;
+      }).join('');
+
+      bootBgPickerEl.querySelectorAll('.agy-boot-bg-option').forEach((card) => {
+        const vidThumb = card.querySelector('.agy-boot-bg-vid-thumb');
+        if (vidThumb) {
+          card.addEventListener('mouseenter', () => { vidThumb.play().catch(() => {}); });
+          card.addEventListener('mouseleave', () => { vidThumb.pause(); });
+        }
+        card.addEventListener('click', () => {
+          const url = card.dataset.url || '';
+          const name = card.dataset.name || deriveMediaName(url, 'Boot Background');
+          const kind = card.dataset.kind || 'image';
+          if (!url) {
+            applyTheme({ bootBg: null });
+            if (uploadStatus) uploadStatus.textContent = 'คืนค่าพื้นหลัง Boot Intro เป็นค่าเริ่มต้นแล้ว';
+          } else {
+            applyTheme({ bootBg: { url, name, kind } });
+            if (uploadStatus) uploadStatus.textContent = `เปลี่ยนพื้นหลัง Boot Intro เป็น "${name}" แล้ว!`;
+          }
+          renderBootBgCard();
+        });
+      });
+    }
+
+    if (bootBgUploadEl) {
+      bootBgUploadEl.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const isVideo = (file.type && file.type.startsWith('video/')) || /\.(mp4|webm|mov|m4v)$/i.test(file.name || '');
+        const kind = isVideo ? 'video' : 'image';
+        if (uploadStatus) uploadStatus.textContent = isVideo ? 'กำลังอัปโหลดวิดีโอพื้นหลัง Boot...' : 'กำลังปรับขนาดและอัปโหลดรูปพื้นหลัง Boot...';
+        const preparedFile = isVideo ? file : await compressWallpaperImageFile(file, 2560);
+        const uploaded = await uploadMediaToServer(preparedFile, isVideo ? 'boot_bg.mp4' : 'boot_bg.webp');
+        let mediaUrl = uploaded && uploaded.url ? uploaded.url : '';
+        const displayName = (uploaded && uploaded.name) || preparedFile.name || (isVideo ? 'Boot Video' : 'Boot Background');
+        if (!mediaUrl) {
+          if (isVideo) {
+            mediaUrl = URL.createObjectURL(preparedFile);
+          } else {
+            mediaUrl = await new Promise((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result || ''));
+              reader.onerror = () => resolve('');
+              reader.readAsDataURL(preparedFile);
+            });
+          }
+        }
+        bootBgUploadEl.value = '';
+        if (!mediaUrl) {
+          if (uploadStatus) uploadStatus.textContent = 'ไม่สามารถอ่านไฟล์ที่เลือกได้!';
+          return;
+        }
+        const nextMediaList = upsertSavedMedia(kind, {
+          url: mediaUrl,
+          name: displayName,
+          addedAt: Date.now()
+        });
+        const patch = { bootBg: { url: mediaUrl, name: displayName, kind } };
+        if (isVideo) patch.savedVideos = nextMediaList;
+        else patch.savedImages = nextMediaList;
+        applyTheme(patch);
+        if (uploadStatus) uploadStatus.textContent = uploaded && uploaded.duplicate
+          ? `เลือก${isVideo ? 'วิดีโอ' : 'รูป'}พื้นหลัง Boot "${displayName}" จากคลังแล้ว!`
+          : `เปลี่ยนพื้นหลัง Boot Intro เป็น "${displayName}" แล้ว!`;
+        renderBootBgCard();
+        renderPresetsSection();
+      });
+    }
+
+    if (bootBgPickToggleEl && bootBgPickerEl) {
+      bootBgPickToggleEl.addEventListener('click', () => {
+        const isHidden = bootBgPickerEl.style.display === 'none';
+        bootBgPickerEl.style.display = isHidden ? 'grid' : 'none';
+        bootBgPickToggleEl.textContent = isHidden ? 'เลือกสื่อ ▴' : 'เลือกสื่อ ▾';
+        renderBootBgCard();
+      });
+    }
+
+    if (bootBgResetBtn) {
+      bootBgResetBtn.addEventListener('click', () => {
+        applyTheme({ bootBg: null });
+        if (uploadStatus) uploadStatus.textContent = 'คืนค่าพื้นหลัง Boot Intro เป็นค่าเริ่มต้นแล้ว';
+        renderBootBgCard();
+      });
+    }
+
+    renderBootBgCard();
 
     // ==================== UPDATE CHECKER BUTTON ====================
     const checkUpdateBtn = container.querySelector('#agy-check-update-btn');
@@ -1939,6 +2309,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       } else if (!isVideo && !isAudio && isSameMediaUrl(curSt.customWp, targetUrl)) {
         patch.customWp = '';
       }
+      if (!isAudio && curSt.bootBg && isSameMediaUrl(typeof curSt.bootBg === 'string' ? curSt.bootBg : curSt.bootBg.url, targetUrl)) {
+        patch.bootBg = null;
+      }
       applyTheme(patch);
       if (uploadStatus) {
         uploadStatus.textContent = isVideo ? 'ลบวิดีโอออกจากคลังแล้ว!' : (isAudio ? 'ลบไฟล์เสียงออกจากรายการแล้ว!' : 'ลบรูปภาพออกจากคลังแล้ว!');
@@ -1947,6 +2320,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         renderTaskVoiceList();
       } else {
         renderPresetsSection();
+        renderBootBgCard();
       }
     }
 
@@ -2042,23 +2416,26 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       host.querySelectorAll('.agy-preset-card').forEach((card) => {
         card.addEventListener('click', () => {
           const name = card.dataset.name;
+          const sysKey = SYSTEM_BUBBLE_KEY || 'System Window';
+          const keepSysBubble = getState().bubbleName === sysKey;
+          const nextBubble = keepSysBubble ? sysKey : name;
           if (isVideoTab) {
-            applyTheme({ themeName: name, bubbleName: name, customVideo: '', wpMode: 'video', wpEnabled: true });
+            applyTheme({ themeName: name, bubbleName: nextBubble, customVideo: '', wpMode: 'video', wpEnabled: true });
           } else {
-            applyTheme({ themeName: name, bubbleName: name, customWp: '', wpMode: 'image', wpEnabled: true });
+            applyTheme({ themeName: name, bubbleName: nextBubble, customWp: '', wpMode: 'image', wpEnabled: true });
           }
           if (wpToggle) wpToggle.checked = true;
           if (uploadStatus) uploadStatus.textContent = '';
 
           container.querySelectorAll('.agy-bubble-card').forEach((b) => {
-            const isSel = b.dataset.name === name;
+            const isSel = b.dataset.name === nextBubble;
             b.style.border = isSel ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)';
             b.style.background = isSel ? 'rgba(42, 34, 30, 0.68)' : 'rgba(14, 12, 12, 0.78)';
             const slot = b.querySelector('.agy-card-check-slot');
             if (slot) slot.innerHTML = isSel ? CHECK_SVG : '';
           });
 
-          updateInputPreviews(name);
+          updateInputPreviews(nextBubble);
           renderPresetsSection();
         });
       });
@@ -2132,6 +2509,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           if (document.body.contains(container)) {
             renderPresetsSection();
             renderTaskVoiceList();
+            renderBootBgCard();
           }
         }
       } catch (err) {}
@@ -2141,6 +2519,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       card.addEventListener('click', () => {
         const name = card.dataset.name;
         applyTheme({ bubbleName: name });
+        applyStudioSystemShell(name);
 
         container.querySelectorAll('.agy-bubble-card').forEach(b => {
           const isSel = b.dataset.name === name;
