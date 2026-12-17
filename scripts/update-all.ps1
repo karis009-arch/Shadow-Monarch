@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoRoot = Split-Path -Parent $ScriptDir
-$ApiUrl = 'https://api.github.com/repos/kitkungza/antigravity-scifi-periodic-pack/releases/latest'
+$ApiUrl = 'https://api.github.com/repos/karis009-arch/Shadow-Monarch/releases/latest'
 
 Write-Host "======================================================================" -ForegroundColor Cyan
 Write-Host "  Antigravity Sci-Fi + Periodic Table Pack — 1-Click Auto Updater" -ForegroundColor Cyan

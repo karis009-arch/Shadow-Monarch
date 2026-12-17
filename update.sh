@@ -4,7 +4,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OS_NAME="$(uname -s)"
 ARCH_NAME="$(uname -m)"
-API_URL="https://api.github.com/repos/kitkungza/antigravity-scifi-periodic-pack/releases/latest"
+API_URL="https://api.github.com/repos/karis009-arch/Shadow-Monarch/releases/latest"
 FORCE="${1:-}"
 
 echo "======================================================================"

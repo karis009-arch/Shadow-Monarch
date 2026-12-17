@@ -18,7 +18,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 const BROWSER_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-const GITHUB_LATEST_API: &str = "https://api.github.com/repos/kitkungza/antigravity-scifi-periodic-pack/releases/latest";
+const GITHUB_LATEST_API: &str = "https://api.github.com/repos/karis009-arch/Shadow-Monarch/releases/latest";
 const MAX_PLAYLIST_TRACKS: usize = 100;
 const MAX_SEARCH_CACHE_ENTRIES: usize = 400;
 
@@ -1012,7 +1012,7 @@ pub fn check_latest_release(state: &MusicState) -> Value {
                 let html_url = rel
                     .get("html_url")
                     .and_then(Value::as_str)
-                    .unwrap_or("https://github.com/kitkungza/antigravity-scifi-periodic-pack/releases/latest");
+                    .unwrap_or("https://github.com/karis009-arch/Shadow-Monarch/releases/latest");
                 let name = rel.get("name").and_then(Value::as_str).unwrap_or(tag);
                 let update_available = !latest.is_empty() && is_newer_version(current, latest);
                 json!({
